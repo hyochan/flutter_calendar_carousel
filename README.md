@@ -371,7 +371,7 @@ Report bugs and feature requests in the
 [GitHub issue tracker](https://github.com/hyochan/flutter_calendar_carousel/issues).
 
 If this package helps your project, you can support its maintenance through
-[Buy Me a Coffee](https://www.buymeacoffee.com/dooboolab) or
+[Buy Me a Coffee](https://www.buymeacoffee.com/hyochan) or
 [PayPal](https://paypal.me/dooboolab).
 
 Released under the [MIT License](https://github.com/hyochan/flutter_calendar_carousel/blob/main/LICENSE).

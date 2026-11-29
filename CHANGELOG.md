@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+- Add pub.dev topics, repository and issue-tracker links, funding links, and a
+  screenshot to the package metadata.
+- Fix the broken Buy Me a Coffee link in the README.
+
 ## [4.0.1] - 2026-11-16
 
 - docs(agents): add loop-review workflow (#435)
