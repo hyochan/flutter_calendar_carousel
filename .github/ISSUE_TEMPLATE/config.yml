@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Migration guides
+    url: https://github.com/hyochan/flutter_calendar_carousel#migrating-from-3x-to-40
+    about: Upgrading from 2.x or 3.x? The README covers every renamed and removed API.
+  - name: Report a security vulnerability
+    url: https://github.com/hyochan/flutter_calendar_carousel/security/policy
+    about: Please do not report security problems in a public issue.

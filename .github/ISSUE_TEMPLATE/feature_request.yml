@@ -1,0 +1,27 @@
+name: Feature request
+description: Suggest an improvement or a new capability for flutter_calendar_carousel.
+labels: ["🙏 feature request"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem to solve
+      description: What are you trying to build, and what makes it hard or impossible today?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: >-
+        The behavior or API you have in mind. A short code sketch of how you
+        would like to call it is welcome.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: >-
+        Workarounds you tried, such as `dayBuilder`, `markerBuilder`,
+        `dayStyleResolver`, or a custom header, and why they fall short.

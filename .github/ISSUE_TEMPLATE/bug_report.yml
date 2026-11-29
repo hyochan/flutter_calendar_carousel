@@ -1,0 +1,87 @@
+name: Bug report
+description: Report a reproducible bug or regression in flutter_calendar_carousel.
+labels: ["🐛 bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a problem. A report that can be
+        reproduced gets fixed much faster, so please fill in every required
+        field.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I reproduced the problem on the latest published version of the package.
+          required: true
+        - label: I searched existing issues and did not find a duplicate.
+          required: true
+  - type: input
+    id: package-version
+    attributes:
+      label: Package version
+      description: The `flutter_calendar_carousel` version from your `pubspec.lock`.
+      placeholder: "4.0.1"
+    validations:
+      required: true
+  - type: textarea
+    id: flutter-version
+    attributes:
+      label: Flutter version
+      description: Paste the output of `flutter --version`.
+      render: text
+    validations:
+      required: true
+  - type: dropdown
+    id: platforms
+    attributes:
+      label: Affected platforms
+      multiple: true
+      options:
+        - Android
+        - iOS
+        - Web
+        - macOS
+        - Windows
+        - Linux
+    validations:
+      required: true
+  - type: dropdown
+    id: material-library
+    attributes:
+      label: Material library hosting the calendar
+      description: >-
+        Version 4.x must be hosted under a `material_ui` `MaterialApp`.
+        Version 3.x uses `package:flutter/material.dart`.
+      options:
+        - material_ui (package:material_ui)
+        - Framework Material (package:flutter/material.dart)
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: summary
+    attributes:
+      label: What happened
+      description: >-
+        Describe the actual behavior and what you expected instead. Add
+        screenshots, recordings, or error output when they help.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Minimal reproduction
+      description: >-
+        The smallest complete widget that shows the problem, including the
+        `CalendarCarousel` configuration and any locale, time zone, or text
+        scale it depends on.
+      render: dart
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Device, OS version, locale, time zone, or anything else that seems relevant.
