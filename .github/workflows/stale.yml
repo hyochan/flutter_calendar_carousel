@@ -4,6 +4,12 @@ on:
   schedule:
   - cron: "0 0 * * *"
 
+# actions/stale keeps its progress in the Actions cache between runs.
+permissions:
+  actions: write
+  issues: write
+  pull-requests: write
+
 jobs:
   stale:
 
