@@ -8,7 +8,7 @@ or review a PR does not authorize any step in this release path.
 | Workflow | Trigger | Purpose |
 | --- | --- | --- |
 | `ci.yml` | relevant pushes/PRs to `main`, manual | Format, analyze, root/example tests, 95% coverage floor, Android and JavaScript/Wasm Web consumer builds |
-| `auto-release.yml` | weekly/manual | Choose patch/minor or stop for a breaking release, then dispatch release |
+| `auto-release.yml` | weekly/manual | Skip when nothing consumer-facing changed, stop for a breaking release, otherwise choose patch/minor and dispatch release |
 | `release.yml` | manual/auto-release dispatch | Validate, bump version, refresh example lock, changelog, commit, tag, GitHub Release |
 | `publish.yml` | `v*` tag | Authenticate with pub.dev OIDC, verify, and publish |
 | `stale.yml` | schedule | Manage inactive issues |
@@ -28,6 +28,10 @@ when another ref is selected. Validation then runs package dependency install,
 format, analysis, tests, and publish dry-run. Weekly automation also stops for
 a non-empty `[Unreleased]` `### Breaking changes` section, even when a squash
 commit omitted a breaking-change marker, so major releases remain explicit.
+It skips the release entirely when no consumer-facing path (`lib`,
+`example/lib`, `pubspec.yaml`, `README.md`, `example/README.md`,
+`CHANGELOG.md`, or `LICENSE`) changed since the previous tag, so commits that
+touch only agent workflows, CI, or tests never publish a version.
 
 For a new version the deploy job:
 
