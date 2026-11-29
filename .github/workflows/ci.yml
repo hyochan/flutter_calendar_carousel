@@ -23,6 +23,9 @@ on:
       - '.github/workflows/**'
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -140,3 +143,55 @@ jobs:
           token: ${{ secrets.CODECOV_TOKEN }}
           files: coverage/lcov.info
           fail_ci_if_error: false
+
+  minimum-flutter:
+    name: Minimum supported Flutter
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # pubspec.yaml owns the lower bound, so this job follows it whenever the
+      # minimum is raised.
+      - name: Read minimum Flutter version
+        id: minimum
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          version=$(sed -n -E \
+            "s/^  flutter: *['\"]?>=([0-9]+\.[0-9]+\.[0-9]+).*$/\1/p" \
+            pubspec.yaml)
+          if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "pubspec.yaml must declare environment.flutter as '>=x.y.z'." >&2
+            exit 1
+          fi
+          echo "Minimum supported Flutter: ${version}"
+          echo "version=${version}" >> "$GITHUB_OUTPUT"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: ${{ steps.minimum.outputs.version }}
+          channel: stable
+          cache: true
+
+      - name: Print Flutter version
+        run: flutter --version
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      # Formatting is checked only on current stable: the formatter's output
+      # can differ between Dart releases.
+      - name: Static analysis
+        run: flutter analyze
+
+      - name: Run tests
+        run: flutter test
+
+      - name: Run example tests
+        run: flutter test
+        working-directory: example

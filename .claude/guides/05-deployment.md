@@ -16,6 +16,10 @@ or review a PR does not authorize any step in this release path.
 CI path filters include the complete `example/**` tree so lockfile-only and
 native consumer changes cannot bypass verification.
 
+A second CI job reads the lower bound of `environment.flutter` from
+`pubspec.yaml`, installs exactly that Flutter release, and runs analysis plus
+the root and example tests, so the declared minimum stays verified.
+
 ## Release Workflow
 
 `release.yml` accepts `patch`, `minor`, `major`, `current`, `rc-bump`, or
