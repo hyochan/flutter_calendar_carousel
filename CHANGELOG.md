@@ -1,8 +1,11 @@
 ## [Unreleased]
 
+## [4.0.2] - 2026-11-30
+
 - Add pub.dev topics, repository and issue-tracker links, funding links, and a
   screenshot to the package metadata.
 - Fix the broken Buy Me a Coffee link in the README.
+
 
 ## [4.0.1] - 2026-11-16
 
