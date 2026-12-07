@@ -1,7 +1,10 @@
 ## [Unreleased]
 
+## [4.0.3] - 2026-12-07
+
 - Build and verify the example app against `material_ui` 1.12.0 and Flutter
   3.50.2. The package's `material_ui: ^1.4.0` constraint is unchanged.
+
 
 ## [4.0.2] - 2026-11-30
 
