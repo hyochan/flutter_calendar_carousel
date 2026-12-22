@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+## [4.0.4] - 2026-12-22
+
 - Fix the header showing another month after a page is dragged past halfway and
   back, or after a page animation is reversed with the opposite button.
 - Fix previous and next taps being ignored during the second half of a page
@@ -16,6 +18,7 @@
   configuration changes, and keep a page that a button already requested.
 - Keep the visible page when a calendar without `firstDate` or `lastDate`
   rebuilds after midnight.
+
 
 ## [4.0.3] - 2026-12-07
 
