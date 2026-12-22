@@ -1,5 +1,16 @@
 ## [Unreleased]
 
+- Fix the header showing another month after a page is dragged past halfway and
+  back, or after a page animation is reversed with the opposite button.
+- Fix previous and next taps being ignored during the second half of a page
+  animation.
+- Keep the page animation when the parent stores the date from `onPageChanged`
+  in `focusedDate`, as the README recommends. The calendar used to jump.
+- Discard an unfinished page drag when the date range, view, or paging
+  configuration changes, and keep a page that a button already requested.
+- Keep the visible page when a calendar without `firstDate` or `lastDate`
+  rebuilds after midnight.
+
 ## [4.0.3] - 2026-12-07
 
 - Build and verify the example app against `material_ui` 1.12.0 and Flutter

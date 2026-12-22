@@ -244,6 +244,9 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
   int _navigationRequest = 0;
   bool _pickerInProgress = false;
   int? _pendingPage;
+  // Kept for the lifetime of the state so that a rebuild after midnight does
+  // not shift the default range and reset the visible page.
+  final DateTime _defaultRangeCenter = DateTime.now();
   final Set<DateTime> _reportedNavigationAnchors = <DateTime>{};
 
   @override
@@ -306,6 +309,17 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
         !axisChanged &&
         !viewportChanged &&
         !focusChanged) {
+      return;
+    }
+
+    // A parent that stores onPageChanged in focusedDate confirms the page that
+    // is already being animated to. Let that animation finish.
+    if (!structureChanged &&
+        !axisChanged &&
+        !viewportChanged &&
+        widget.focusedDate != null &&
+        _requestedPage != null &&
+        _pager.pageFor(widget.focusedDate!) == _requestedPage) {
       return;
     }
 
@@ -398,7 +412,7 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
       (_localeDate.dateSymbols.FIRSTDAYOFWEEK + 1) % DateTime.daysPerWeek;
 
   void _setBounds() {
-    final today = DateTime.now();
+    final today = _defaultRangeCenter;
     _minimumDate = dateOnly(
       widget.firstDate ?? DateTime(today.year - 100, today.month, today.day),
     );
@@ -435,6 +449,7 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
     final oldController = _controller;
     _navigationRequest++;
     _requestedPage = null;
+    _pendingPage = null;
     _controller = _createPageController();
     oldController.dispose();
     _clearReportedNavigationAnchorsAfterFrame();
@@ -855,13 +870,16 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
     );
   }
 
+  /// The page being navigated to, or the settled page when nothing moves.
+  int get _destinationPage => _requestedPage ?? _pendingPage ?? _page;
+
   bool _canMoveByPage(int offset) {
-    final target = (_requestedPage ?? _page) + offset;
+    final target = _destinationPage + offset;
     return target >= 0 && target < _pager.pageCount;
   }
 
   void _moveByPage(int offset) {
-    _moveToPage((_requestedPage ?? _page) + offset, reportRequest: true);
+    _moveToPage(_destinationPage + offset, reportRequest: true);
   }
 
   void _moveToPage(
@@ -869,9 +887,7 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
     bool animate = true,
     bool reportRequest = false,
   }) {
-    if (page < 0 ||
-        page >= _pager.pageCount ||
-        page == (_requestedPage ?? _page)) {
+    if (page < 0 || page >= _pager.pageCount || page == _destinationPage) {
       return;
     }
     final controller = _controller;
@@ -884,6 +900,7 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
     }
     if (!animate) {
       controller.jumpToPage(page);
+      _requestedPage = null;
       return;
     }
     controller
@@ -908,16 +925,17 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
     // preventing the calendar from snapping unexpectedly.
     // See: https://github.com/hyochan/flutter_calendar_carousel/issues/387
     if (notification is ScrollEndNotification && _pendingPage != null) {
-      final page = _pendingPage!;
-      _pendingPage = null;
-      _applyPageChange(page);
+      _applyPageChange(_pendingPage!);
     }
     return false; // Don't consume the notification
   }
 
   void _handlePageChanged(int page) {
-    if (_requestedPage == page) _requestedPage = null;
-    if (page == _page) return;
+    if (page == _page) {
+      // The scroll returned to the settled page, so nothing is left to apply.
+      _pendingPage = null;
+      return;
+    }
 
     // Check if a user-initiated scroll is in progress by examining the
     // controller's scroll position. When scrolling, defer the state update
@@ -935,6 +953,7 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
   }
 
   void _applyPageChange(int page) {
+    _pendingPage = null;
     final anchor = _pager.anchorForPage(page);
     final wasReported = _reportedNavigationAnchors.contains(anchor);
     setState(() {

@@ -396,6 +396,208 @@ void main() {
     },
   );
 
+  testWidgets('dragging past halfway and back keeps the original page', (
+    tester,
+  ) async {
+    final changedPages = <DateTime>[];
+    await tester.pumpWidget(
+      _host(
+        _calendar(
+          focusedDate: DateTime(2026, 5, 13),
+          onPageChanged: changedPages.add,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byType(PageView)),
+    );
+    await gesture.moveBy(const Offset(-300, 0));
+    await tester.pump();
+    await gesture.moveBy(const Offset(280, 0));
+    await tester.pump(const Duration(seconds: 1));
+    await gesture.up();
+    await tester.pumpAndSettle();
+
+    expect(_probeFinder(DateTime(2026, 5, 13)).hitTestable(), findsOneWidget);
+    expect(find.text('May 2026'), findsOneWidget);
+    expect(changedPages, isEmpty);
+  });
+
+  testWidgets('next taps during a page animation each advance one page', (
+    tester,
+  ) async {
+    final changedPages = <DateTime>[];
+    await tester.pumpWidget(
+      _host(
+        _calendar(
+          focusedDate: DateTime(2026, 5, 13),
+          onPageChanged: changedPages.add,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(_nextButton());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 120));
+    await tester.tap(_nextButton());
+    await tester.pumpAndSettle();
+
+    expect(find.text('Jul 2026'), findsOneWidget);
+    expect(changedPages, <DateTime>[DateTime(2026, 6), DateTime(2026, 7)]);
+  });
+
+  testWidgets('reversing a page animation restores the original page', (
+    tester,
+  ) async {
+    final changedPages = <DateTime>[];
+    await tester.pumpWidget(
+      _host(
+        _calendar(
+          focusedDate: DateTime(2026, 5, 13),
+          onPageChanged: changedPages.add,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(_nextButton());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 120));
+    await tester.tap(_previousButton());
+    await tester.pumpAndSettle();
+
+    expect(_probeFinder(DateTime(2026, 5, 13)).hitTestable(), findsOneWidget);
+    expect(find.text('May 2026'), findsOneWidget);
+    expect(changedPages, <DateTime>[DateTime(2026, 6), DateTime(2026, 5)]);
+  });
+
+  testWidgets('a parent that stores the reported page keeps the animation', (
+    tester,
+  ) async {
+    var focusedDate = DateTime(2026, 5, 13);
+    final changedPages = <DateTime>[];
+
+    await tester.pumpWidget(
+      _host(
+        StatefulBuilder(
+          builder: (context, setState) => _calendar(
+            focusedDate: focusedDate,
+            onPageChanged: (date) {
+              changedPages.add(date);
+              setState(() => focusedDate = date);
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final controller = tester
+        .widget<PageView>(find.byType(PageView))
+        .controller!;
+
+    await tester.tap(_nextButton());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(
+      tester.widget<PageView>(find.byType(PageView)).controller,
+      same(controller),
+    );
+    expect(controller.page, allOf(greaterThan(4), lessThan(5)));
+
+    await tester.pump(const Duration(milliseconds: 60));
+    await tester.tap(_nextButton());
+    await tester.pumpAndSettle();
+
+    expect(find.text('Jul 2026'), findsOneWidget);
+    expect(_probeFinder(DateTime(2026, 7, 13)).hitTestable(), findsOneWidget);
+    expect(focusedDate, DateTime(2026, 7));
+    expect(changedPages, <DateTime>[DateTime(2026, 6), DateTime(2026, 7)]);
+  });
+
+  testWidgets('a viewport change late in an animation keeps its target', (
+    tester,
+  ) async {
+    var paging = const CalendarPagingConfig();
+    final changedPages = <DateTime>[];
+    late StateSetter updateHost;
+
+    await tester.pumpWidget(
+      _host(
+        StatefulBuilder(
+          builder: (context, setState) {
+            updateHost = setState;
+            return _calendar(
+              focusedDate: DateTime(2026, 5, 13),
+              paging: paging,
+              onPageChanged: changedPages.add,
+            );
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(_nextButton());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 120));
+    updateHost(
+      () => paging = const CalendarPagingConfig(viewportFraction: 0.9),
+    );
+    await tester.pump();
+    await tester.pumpAndSettle();
+
+    expect(_probeFinder(DateTime(2026, 6, 13)).hitTestable(), findsOneWidget);
+    expect(find.text('Jun 2026'), findsOneWidget);
+    expect(changedPages, <DateTime>[DateTime(2026, 6)]);
+  });
+
+  testWidgets('a range change during a drag discards the unfinished page', (
+    tester,
+  ) async {
+    var firstDate = DateTime(2026);
+    final changedPages = <DateTime>[];
+    late StateSetter updateHost;
+
+    await tester.pumpWidget(
+      _host(
+        StatefulBuilder(
+          builder: (context, setState) {
+            updateHost = setState;
+            return _calendar(
+              focusedDate: DateTime(2026, 5, 13),
+              firstDate: firstDate,
+              onPageChanged: changedPages.add,
+            );
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    final interrupted = await tester.startGesture(
+      tester.getCenter(find.byType(PageView)),
+      pointer: 7,
+    );
+    await interrupted.moveBy(const Offset(-300, 0));
+    await tester.pump();
+    updateHost(() => firstDate = DateTime(2026, 4));
+    await tester.pump();
+    await interrupted.up();
+    await tester.pumpAndSettle();
+
+    // A small drag that settles back must not apply the interrupted page.
+    await tester.drag(find.byType(PageView), const Offset(-40, 0));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(_probeFinder(DateTime(2026, 5, 13)).hitTestable(), findsOneWidget);
+    expect(find.text('May 2026'), findsOneWidget);
+    expect(changedPages, isEmpty);
+  });
+
   testWidgets('vertical drag pages instead of scrolling the day grid', (
     tester,
   ) async {
