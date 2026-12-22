@@ -78,6 +78,36 @@ void main() {
       expect(host.reports, <DateTime>[DateTime(2026, 6)]);
     });
 
+    testWidgets('settling between two requested pages reports it ($mode)', (
+      tester,
+    ) async {
+      final host = await _pumpHost(tester, controlled: controlled);
+
+      await tester.tap(_nextButton());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 32));
+      await tester.tap(_nextButton());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 80));
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byType(PageView)),
+      );
+      final page = tester
+          .widget<PageView>(find.byType(PageView))
+          .controller!
+          .page!;
+      final june = host.pageOf(DateTime(2026, 6));
+      await gesture.moveBy(Offset((page - june) * host.width, 0));
+      await tester.pump(const Duration(seconds: 1));
+      await gesture.up();
+      await tester.pumpAndSettle();
+
+      _expectPage(tester, host, DateTime(2026, 6), 'Jun 2026');
+      expect(host.reports.first, DateTime(2026, 6));
+      expect(host.reports, contains(DateTime(2026, 7)));
+      expect(host.reports.last, DateTime(2026, 6));
+    });
+
     testWidgets('a viewport change after a grab corrects the report ($mode)', (
       tester,
     ) async {
@@ -254,6 +284,12 @@ class _HostState extends State<_Host> {
   double viewportFraction = 1;
 
   void update(VoidCallback change) => setState(change);
+
+  /// Page index of [month] within the default range of 100 years.
+  int pageOf(DateTime month) {
+    final now = DateTime.now();
+    return (month.year - now.year + 100) * 12 + month.month - now.month;
+  }
 
   @override
   Widget build(BuildContext context) => MaterialApp(
