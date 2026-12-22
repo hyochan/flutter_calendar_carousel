@@ -3,11 +3,15 @@
 - Fix the header showing another month after a page is dragged past halfway and
   back, or after a page animation is reversed with the opposite button.
 - Fix previous and next taps being ignored during the second half of a page
+  animation, and staying disabled after a drag to the first or last page and
+  back.
+- Fix the calendar landing on a distant page when it is resized during a page
   animation.
-- Keep the page animation when the parent stores the date from `onPageChanged`
-  in `focusedDate`, as the README recommends. The calendar used to jump.
-- Report the original page through `onPageChanged` when a drag interrupts a
-  button's page animation and returns to it.
+- Keep page animations and follow-up swipes when the parent stores the date
+  from `onPageChanged` in `focusedDate`, as the README recommends. The calendar
+  used to jump or stop.
+- Report each page change through `onPageChanged` once, and report the original
+  page when an animation is interrupted and returns to it.
 - Discard an unfinished page drag when the date range, view, or paging
   configuration changes, and keep a page that a button already requested.
 - Keep the visible page when a calendar without `firstDate` or `lastDate`

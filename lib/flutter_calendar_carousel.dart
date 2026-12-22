@@ -244,12 +244,15 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
   int _navigationRequest = 0;
   bool _pickerInProgress = false;
   int? _pendingPage;
-  // Page last announced by a navigation button, until the calendar settles.
-  int? _announcedPage;
+  // Extent of the page view along the paging axis at its last layout.
+  double? _pageViewExtent;
+  // Anchor the parent currently knows: the initial page or the last report.
+  late DateTime _reportedAnchor;
+  // Last report that has not come back as focusedDate yet.
+  DateTime? _unconfirmedReport;
   // Kept for the lifetime of the state so that a rebuild after midnight does
   // not shift the default range and reset the visible page.
   final DateTime _defaultRangeCenter = DateTime.now();
-  final Set<DateTime> _reportedNavigationAnchors = <DateTime>{};
 
   @override
   void initState() {
@@ -261,6 +264,7 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
     _configurePager(
       widget.focusedDate ?? widget.selectedDate ?? DateTime.now(),
     );
+    _reportedAnchor = _targetDate;
     _controller = _createPageController();
   }
 
@@ -314,14 +318,13 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
       return;
     }
 
-    // A parent that stores onPageChanged in focusedDate confirms the page that
-    // is already being animated to. Let that animation finish.
+    // A parent that stores onPageChanged in focusedDate confirms a page the
+    // calendar already shows or is animating to. Leave that movement alone.
     if (!structureChanged &&
         !axisChanged &&
         !viewportChanged &&
         widget.focusedDate != null &&
-        _requestedPage != null &&
-        _pager.pageFor(widget.focusedDate!) == _requestedPage) {
+        _isFocusConfirmation(widget.focusedDate!)) {
       return;
     }
 
@@ -351,9 +354,7 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
             (hadPendingRequest || hadActiveScroll)) ||
         !isSameDate(oldAnchor, _targetDate)) {
       _replaceController();
-      if (!isSameDate(oldAnchor, _targetDate)) {
-        _notifyPageChangedUnlessReported(_targetDate);
-      }
+      _reportPage(_targetDate);
     }
   }
 
@@ -366,7 +367,6 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
   void _updateLocale(Locale locale) {
     final oldPager = _pager;
     final oldPage = _requestedPage ?? _page;
-    final oldAnchor = _targetDate;
     final oldFirstDayOfWeek = _firstDayOfWeek;
     _setLocale(locale);
     if (oldFirstDayOfWeek == _firstDayOfWeek) return;
@@ -380,9 +380,7 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
                   : _focusDateForPage(oldPager, oldPage));
     _configurePager(target);
     _replaceController();
-    if (!isSameDate(oldAnchor, _targetDate)) {
-      _notifyPageChangedUnlessReported(_targetDate);
-    }
+    _reportPage(_targetDate);
   }
 
   void _setLocale(Locale locale) {
@@ -452,10 +450,17 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
     _navigationRequest++;
     _requestedPage = null;
     _pendingPage = null;
-    _announcedPage = null;
     _controller = _createPageController();
     oldController.dispose();
-    _clearReportedNavigationAnchorsAfterFrame();
+  }
+
+  bool _isFocusConfirmation(DateTime focusedDate) {
+    final page = _pager.pageFor(focusedDate);
+    if (page == _requestedPage) return true;
+    final report = _unconfirmedReport;
+    if (report == null || !isSameDate(report, focusedDate)) return false;
+    _unconfirmedReport = null;
+    return _requestedPage == null && page == _page;
   }
 
   bool _sameNullableDate(DateTime? first, DateTime? second) {
@@ -514,19 +519,28 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
     );
     final pages = NotificationListener<ScrollNotification>(
       onNotification: _handleScrollNotification,
-      child: PageView.builder(
-        key: ValueKey<PageController>(_controller),
-        itemCount: _pager.pageCount,
-        physics: widget.paging.enabled
-            ? widget.paging.physics
-            : const NeverScrollableScrollPhysics(),
-        scrollDirection: widget.paging.axis,
-        onPageChanged: _handlePageChanged,
-        controller: _controller,
-        itemBuilder: (context, index) => widget.view == CalendarView.week
-            ? _buildWeekPage(index, resolvedTheme)
-            : _buildMonthPage(index, resolvedTheme),
-        pageSnapping: true,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          _handlePageViewExtent(
+            widget.paging.axis == Axis.horizontal
+                ? constraints.maxWidth
+                : constraints.maxHeight,
+          );
+          return PageView.builder(
+            key: ValueKey<PageController>(_controller),
+            itemCount: _pager.pageCount,
+            physics: widget.paging.enabled
+                ? widget.paging.physics
+                : const NeverScrollableScrollPhysics(),
+            scrollDirection: widget.paging.axis,
+            onPageChanged: _handlePageChanged,
+            controller: _controller,
+            itemBuilder: (context, index) => widget.view == CalendarView.week
+                ? _buildWeekPage(index, resolvedTheme)
+                : _buildMonthPage(index, resolvedTheme),
+            pageSnapping: true,
+          );
+        },
       ),
     );
 
@@ -896,12 +910,7 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
     final controller = _controller;
     final request = ++_navigationRequest;
     _requestedPage = page;
-    if (reportRequest && widget.onPageChanged != null) {
-      final anchor = _pager.anchorForPage(page);
-      _reportedNavigationAnchors.add(anchor);
-      _announcedPage = page;
-      _notifyPageChanged(anchor);
-    }
+    if (reportRequest) _reportPage(_pager.anchorForPage(page));
     if (!animate) {
       controller.jumpToPage(page);
       _requestedPage = null;
@@ -917,10 +926,32 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
           if (mounted &&
               request == _navigationRequest &&
               identical(controller, _controller)) {
-            _requestedPage = null;
-            _clearReportedNavigationAnchorsAfterFrame();
+            // Rebuild because the header buttons depend on the destination.
+            setState(() => _requestedPage = null);
           }
         });
+  }
+
+  void _handlePageViewExtent(double extent) {
+    final previousExtent = _pageViewExtent;
+    _pageViewExtent = extent;
+    if (previousExtent == null ||
+        previousExtent == extent ||
+        _requestedPage == null) {
+      return;
+    }
+    // The running animation targets a pixel offset of the old extent, which is
+    // a different page now. Finish it on the requested page instead.
+    final controller = _controller;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final page = _requestedPage;
+      if (mounted &&
+          page != null &&
+          identical(controller, _controller) &&
+          controller.hasClients) {
+        controller.jumpToPage(page);
+      }
+    });
   }
 
   bool _handleScrollNotification(ScrollNotification notification) {
@@ -931,12 +962,10 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
     if (notification is ScrollEndNotification) {
       if (_pendingPage != null) {
         _applyPageChange(_pendingPage!);
-      } else if (_requestedPage == null && _announcedPage != null) {
-        // A drag took over a button's animation and returned to the page the
-        // calendar never left. Correct the page announced by the button.
-        final wasInterrupted = _announcedPage != _page;
-        _announcedPage = null;
-        if (wasInterrupted) _notifyPageChanged(_targetDate);
+      } else if (_requestedPage == null) {
+        // A drag can take over a button's animation and return to the page the
+        // calendar never left. Correct the page reported by the button.
+        _reportPage(_targetDate);
       }
     }
     return false; // Don't consume the notification
@@ -945,7 +974,7 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
   void _handlePageChanged(int page) {
     if (page == _page) {
       // The scroll returned to the settled page, so nothing is left to apply.
-      _pendingPage = null;
+      if (_pendingPage != null) setState(() => _pendingPage = null);
       return;
     }
 
@@ -967,26 +996,20 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
   void _applyPageChange(int page) {
     _pendingPage = null;
     final anchor = _pager.anchorForPage(page);
-    final wasReported = _reportedNavigationAnchors.contains(anchor);
     setState(() {
       _page = page;
       _targetDate = anchor;
     });
-    if (!wasReported || page == _announcedPage) _announcedPage = null;
-    if (!wasReported) _notifyPageChanged(anchor);
+    _reportPage(anchor);
   }
 
-  void _notifyPageChangedUnlessReported(DateTime date) {
-    if (!_reportedNavigationAnchors.contains(dateOnly(date))) {
-      _notifyPageChanged(date);
-    }
-  }
-
-  void _clearReportedNavigationAnchorsAfterFrame() {
-    if (_reportedNavigationAnchors.isEmpty) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _reportedNavigationAnchors.clear();
-    });
+  /// Reports [anchor] unless the parent already knows it.
+  void _reportPage(DateTime anchor) {
+    if (isSameDate(anchor, _reportedAnchor)) return;
+    _reportedAnchor = anchor;
+    if (widget.onPageChanged == null) return;
+    _unconfirmedReport = anchor;
+    _notifyPageChanged(anchor);
   }
 
   void _notifyPageChanged(DateTime date) {
