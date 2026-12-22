@@ -517,6 +517,69 @@ void main() {
     expect(changedPages, <DateTime>[DateTime(2026, 6), DateTime(2026, 7)]);
   });
 
+  testWidgets('dragging back out of a page animation reports the return', (
+    tester,
+  ) async {
+    var focusedDate = DateTime(2026, 5, 13);
+    final changedPages = <DateTime>[];
+
+    await tester.pumpWidget(
+      _host(
+        StatefulBuilder(
+          builder: (context, setState) => _calendar(
+            focusedDate: focusedDate,
+            onPageChanged: (date) {
+              changedPages.add(date);
+              setState(() => focusedDate = date);
+            },
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(_nextButton());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 40));
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byType(PageView)),
+    );
+    await gesture.moveBy(const Offset(60, 0));
+    await tester.pump(const Duration(seconds: 1));
+    await gesture.up();
+    await tester.pumpAndSettle();
+
+    expect(find.text('May 2026'), findsOneWidget);
+    expect(_probeFinder(DateTime(2026, 5, 13)).hitTestable(), findsOneWidget);
+    expect(changedPages, <DateTime>[DateTime(2026, 6), DateTime(2026, 5)]);
+    expect(focusedDate, DateTime(2026, 5));
+  });
+
+  testWidgets('a settled button page is not reported again by later drags', (
+    tester,
+  ) async {
+    final changedPages = <DateTime>[];
+    await tester.pumpWidget(
+      _host(
+        _calendar(
+          focusedDate: DateTime(2026, 5, 13),
+          onPageChanged: changedPages.add,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(_nextButton());
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(PageView), const Offset(-350, 0));
+    await tester.pumpAndSettle();
+    await tester.drag(find.byType(PageView), const Offset(-40, 0));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Jul 2026'), findsOneWidget);
+    expect(changedPages, <DateTime>[DateTime(2026, 6), DateTime(2026, 7)]);
+  });
+
   testWidgets('a viewport change late in an animation keeps its target', (
     tester,
   ) async {

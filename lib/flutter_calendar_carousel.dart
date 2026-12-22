@@ -244,6 +244,8 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
   int _navigationRequest = 0;
   bool _pickerInProgress = false;
   int? _pendingPage;
+  // Page last announced by a navigation button, until the calendar settles.
+  int? _announcedPage;
   // Kept for the lifetime of the state so that a rebuild after midnight does
   // not shift the default range and reset the visible page.
   final DateTime _defaultRangeCenter = DateTime.now();
@@ -450,6 +452,7 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
     _navigationRequest++;
     _requestedPage = null;
     _pendingPage = null;
+    _announcedPage = null;
     _controller = _createPageController();
     oldController.dispose();
     _clearReportedNavigationAnchorsAfterFrame();
@@ -896,6 +899,7 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
     if (reportRequest && widget.onPageChanged != null) {
       final anchor = _pager.anchorForPage(page);
       _reportedNavigationAnchors.add(anchor);
+      _announcedPage = page;
       _notifyPageChanged(anchor);
     }
     if (!animate) {
@@ -924,8 +928,16 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
     // This defers the state update until after the scroll gesture completes,
     // preventing the calendar from snapping unexpectedly.
     // See: https://github.com/hyochan/flutter_calendar_carousel/issues/387
-    if (notification is ScrollEndNotification && _pendingPage != null) {
-      _applyPageChange(_pendingPage!);
+    if (notification is ScrollEndNotification) {
+      if (_pendingPage != null) {
+        _applyPageChange(_pendingPage!);
+      } else if (_requestedPage == null && _announcedPage != null) {
+        // A drag took over a button's animation and returned to the page the
+        // calendar never left. Correct the page announced by the button.
+        final wasInterrupted = _announcedPage != _page;
+        _announcedPage = null;
+        if (wasInterrupted) _notifyPageChanged(_targetDate);
+      }
     }
     return false; // Don't consume the notification
   }
@@ -960,6 +972,7 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
       _page = page;
       _targetDate = anchor;
     });
+    if (!wasReported || page == _announcedPage) _announcedPage = null;
     if (!wasReported) _notifyPageChanged(anchor);
   }
 

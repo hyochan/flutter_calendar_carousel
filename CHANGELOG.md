@@ -6,6 +6,8 @@
   animation.
 - Keep the page animation when the parent stores the date from `onPageChanged`
   in `focusedDate`, as the README recommends. The calendar used to jump.
+- Report the original page through `onPageChanged` when a drag interrupts a
+  button's page animation and returns to it.
 - Discard an unfinished page drag when the date range, view, or paging
   configuration changes, and keep a page that a button already requested.
 - Keep the visible page when a calendar without `firstDate` or `lastDate`
