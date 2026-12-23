@@ -268,8 +268,10 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
   double? _pageViewExtent;
   // Anchor the parent currently knows: the initial page or the last report.
   late DateTime _reportedAnchor;
-  // Date that the parent chose itself, until the user moves to another page.
+  // Date on the current page that the parent chose itself.
   DateTime? _chosenDate;
+  // Whether focusedDate only repeats a report, so that the parent chose nothing.
+  bool _isFocusReport = false;
   // Reports that have not come back as focusedDate yet, oldest first. The
   // commands count how often the parent, not the user, asked for the page.
   final List<({DateTime date, Duration sentAt, int commands})>
@@ -308,7 +310,7 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
     final hadActiveScroll =
         _controller.hasClients &&
         _controller.position.isScrollingNotifier.value;
-    final oldPage = _isDragging ? _page : _destinationPage;
+    final oldPage = _requestedPage ?? (_isDragging ? _page : _destinationPage);
     final oldAnchor = _targetDate;
     final oldFirstDayOfWeek = _firstDayOfWeek;
     final oldMinimumDate = _minimumDate;
@@ -334,19 +336,18 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
       oldWidget.focusedDate,
       widget.focusedDate,
     );
+    _forgetOldReports();
+    if (focusChanged) {
+      _isFocusReport = _unconfirmedReports.any(
+        (report) => _sameNullableDate(report.date, widget.focusedDate),
+      );
+      if (!_isFocusReport) _chosenDate = widget.focusedDate;
+    }
     if (!structureChanged &&
         !axisChanged &&
         !viewportChanged &&
         (!focusChanged || widget.focusedDate == null)) {
       return;
-    }
-
-    _forgetOldReports();
-    if (focusChanged &&
-        !_unconfirmedReports.any(
-          (report) => _sameNullableDate(report.date, widget.focusedDate),
-        )) {
-      _chosenDate = widget.focusedDate;
     }
 
     // A parent that stores reports asynchronously can return an older one after
@@ -403,7 +404,7 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
 
   void _updateLocale(Locale locale) {
     final oldPager = _pager;
-    final oldPage = _isDragging ? _page : _destinationPage;
+    final oldPage = _requestedPage ?? (_isDragging ? _page : _destinationPage);
     final oldFirstDayOfWeek = _firstDayOfWeek;
     _setLocale(locale);
     if (oldFirstDayOfWeek == _firstDayOfWeek) return;
@@ -563,15 +564,17 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
 
   /// A date that keeps [page] visible after the layout changes.
   DateTime _dateToKeep(CalendarPager pager, int page) {
-    if (_requestedPage == null) {
-      final chosenDate = _chosenDate;
-      if (chosenDate != null && pager.pageFor(chosenDate) == page) {
-        return chosenDate;
-      }
-      final selectedDate = widget.selectedDate;
-      if (selectedDate != null && _isDateOnPage(selectedDate, pager, page)) {
-        return selectedDate;
-      }
+    final chosenDate = _chosenDate;
+    if (chosenDate != null &&
+        pager.pageFor(chosenDate) == page &&
+        // A date beyond the range shows once the range grows, unless the parent
+        // has replaced it with the page that was shown instead.
+        (!_isFocusReport || _isDateOnPage(chosenDate, pager, page))) {
+      return chosenDate;
+    }
+    final selectedDate = widget.selectedDate;
+    if (selectedDate != null && _isDateOnPage(selectedDate, pager, page)) {
+      return selectedDate;
     }
     // The fourth day of a month is always in a week labeled with that month.
     return addCalendarDays(pager.anchorForPage(page), 3);
@@ -1191,7 +1194,13 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
 
   void _applyPageChange(int page) {
     _pendingPage = null;
-    _chosenDate = null;
+    final focusedDate = widget.focusedDate;
+    _chosenDate =
+        focusedDate != null &&
+            !_isFocusReport &&
+            _isDateOnPage(focusedDate, _pager, page)
+        ? focusedDate
+        : null;
     final anchor = _pager.anchorForPage(page);
     setState(() {
       _page = page;

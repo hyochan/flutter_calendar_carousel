@@ -10,8 +10,10 @@
   store the date from `onPageChanged` to restore it.
 - Keep the visible page when the view, first weekday, or date range changes.
   The calendar used to return to an older `focusedDate`, or to move back by one
-  page. Switching from a month to the week view now shows the week of its fourth
-  day instead of its first, unless the focused or selected date is in that month.
+  page. This needs a parent that rebuilds with the date from `onPageChanged`, or
+  that does not store it. Switching from a month to the week view now shows the
+  week of the month's fourth day instead of its first, unless a selected date or a
+  date that you set as `focusedDate` is in that month.
 - Keep a swiped page when the layout changes before the swipe comes to rest.
 - Open the correct week, and do not call `onPageChanged` on mount, when the
   device and the app start weeks on different days.

@@ -272,6 +272,125 @@ void main() {
     }
   });
 
+  for (final (view, date, shown) in <(CalendarView, DateTime, String)>[
+    (CalendarView.month, DateTime(2026, 5, 13), 'May 2026'),
+    (CalendarView.week, DateTime(2026, 5, 31), 'May 2026'),
+  ]) {
+    for (final button in <bool>[true, false]) {
+      testWidgets(
+        'a ${view.name} date counts again after paging back, button: $button',
+        (tester) async {
+          final host = await _pumpHost(
+            tester,
+            configure: (host) => host
+              ..storeReports = false
+              ..view = view
+              ..focusedDate = date,
+          );
+          for (final forward in <bool>[true, false]) {
+            if (button) {
+              await tester.tap(forward ? _nextButton() : _previousButton());
+            } else {
+              await tester.fling(
+                find.byType(PageView),
+                Offset(forward ? -200 : 200, 0),
+                1500,
+              );
+            }
+            await tester.pumpAndSettle();
+          }
+          host.update(
+            () => host.view = view == CalendarView.month
+                ? CalendarView.week
+                : CalendarView.month,
+          );
+          await tester.pumpAndSettle();
+          expect(_day(date), findsOneWidget);
+          expect(find.text(shown), findsOneWidget);
+        },
+      );
+    }
+  }
+
+  testWidgets('a date stored during a button animation stays chosen', (
+    tester,
+  ) async {
+    final host = await _pumpHost(
+      tester,
+      configure: (host) => host.storedDay = 13,
+    );
+    await tester.tap(_nextButton());
+    await tester.pumpAndSettle();
+    host.update(() => host.view = CalendarView.week);
+    await tester.pumpAndSettle();
+    expect(_day(DateTime(2026, 6, 13)), findsOneWidget);
+  });
+
+  testWidgets('a view change during a button animation shows the selection', (
+    tester,
+  ) async {
+    final host = await _pumpHost(
+      tester,
+      configure: (host) => host.selectedDate = DateTime(2026, 6, 20),
+    );
+    await tester.tap(_nextButton());
+    await _pumpFrames(tester, 3);
+    host.update(() => host.view = CalendarView.week);
+    await tester.pumpAndSettle();
+    expect(_day(DateTime(2026, 6, 20)), findsOneWidget);
+  });
+
+  testWidgets('a cleared date no longer chooses the week', (tester) async {
+    final host = await _pumpHost(
+      tester,
+      configure: (host) => host.storeReports = false,
+    );
+    host.update(() => host.focusedDate = DateTime(2026, 8, 12));
+    await tester.pumpAndSettle();
+    host.update(() => host.focusedDate = null);
+    await tester.pumpAndSettle();
+    host.update(
+      () => host
+        ..selectedDate = DateTime(2026, 8, 27)
+        ..view = CalendarView.week,
+    );
+    await tester.pumpAndSettle();
+    expect(_day(DateTime(2026, 8, 27)), findsOneWidget);
+  });
+
+  testWidgets('a growing range keeps the page that the parent stored', (
+    tester,
+  ) async {
+    final host = await _pumpHost(
+      tester,
+      configure: (host) => host.lastDate = DateTime(2026, 6, 30),
+    );
+    host.update(() => host.focusedDate = DateTime(2026, 9, 15));
+    await tester.pumpAndSettle();
+    host.update(() => host.lastDate = DateTime(2026, 12, 31));
+    await tester.pumpAndSettle();
+    _expectPage(tester, DateTime(2026, 6), 'Jun 2026');
+    expect(host.reports, <DateTime>[DateTime(2026, 6)]);
+  });
+
+  testWidgets('a button tap counts while another finger holds the page', (
+    tester,
+  ) async {
+    final host = await _pumpHost(tester);
+    final finger = await tester.startGesture(
+      tester.getCenter(find.byType(PageView)),
+    );
+    await finger.moveBy(const Offset(-30, 0));
+    await finger.moveBy(const Offset(-60, 0));
+    await tester.pump();
+    await tester.tap(_nextButton(), pointer: 9);
+    host.update(() => host.lastDate = DateTime(2030));
+    await tester.pumpAndSettle();
+    await finger.up();
+    await tester.pumpAndSettle();
+    _expectPage(tester, DateTime(2026, 6), 'Jun 2026');
+  });
+
   testWidgets('a date the user paged away from does not choose the month', (
     tester,
   ) async {
@@ -683,6 +802,8 @@ Future<void> _pumpFrames(WidgetTester tester, int count) async {
 }
 
 Finder _nextButton() => find.widgetWithIcon(IconButton, Icons.chevron_right);
+
+Finder _previousButton() => find.byIcon(Icons.chevron_left);
 
 Finder _day(DateTime date) => find.byKey(ValueKey<DateTime>(date));
 
