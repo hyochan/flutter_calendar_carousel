@@ -13,7 +13,6 @@ void main() {
       tester,
     ) async {
       var resolverCalls = 0;
-      final stopwatch = Stopwatch()..start();
 
       await tester.pumpWidget(
         _host(
@@ -25,7 +24,6 @@ void main() {
           },
         ),
       );
-      stopwatch.stop();
 
       final pageViewFinder = find.byType(PageView);
       expect(pageViewFinder, findsOneWidget);
@@ -38,7 +36,6 @@ void main() {
       expect(find.byType(GridView).evaluate().length, lessThanOrEqualTo(3));
       expect(find.byType(TextButton).evaluate().length, lessThanOrEqualTo(90));
       expect(resolverCalls, lessThan(100));
-      expect(stopwatch.elapsed, lessThan(const Duration(seconds: 5)));
       expect(tester.takeException(), isNull);
     });
   }

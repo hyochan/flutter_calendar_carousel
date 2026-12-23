@@ -1,0 +1,485 @@
+import 'package:flutter/rendering.dart';
+import 'package:flutter_calendar_carousel/flutter_calendar_carousel.dart';
+import 'package:flutter_calendar_carousel/src/weekday_row.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+final _focused = DateTime(2026, 9, 16);
+
+void main() {
+  for (final view in CalendarView.values) {
+    // 1080 / 2.625, 1080 / 2.75, and an arbitrary fractional width.
+    for (final width in <double>[1080 / 2.625, 1080 / 2.75, 423.5]) {
+      testWidgets(
+        '${view.name} pages at ${width.toStringAsFixed(2)}px without errors',
+        (tester) async {
+          for (final focused in <DateTime>[
+            DateTime(1950, 3, 15),
+            _focused,
+            DateTime(2100, 11, 15),
+          ]) {
+            await _pump(
+              tester,
+              CalendarCarousel<String>(
+                key: ValueKey<DateTime>(focused),
+                view: view,
+                focusedDate: focused,
+              ),
+              width: width,
+            );
+            await tester.fling(
+              find.byType(PageView),
+              const Offset(-200, 0),
+              900,
+            );
+            await tester.pumpAndSettle();
+            expect(tester.takeException(), isNull);
+          }
+        },
+      );
+    }
+  }
+
+  testWidgets('day typography reaches every date state', (tester) async {
+    await _pump(
+      tester,
+      CalendarCarousel<String>(
+        focusedDate: _focused,
+        selectedDate: DateTime(2026, 9, 17),
+        isDateEnabled: (date) => date.day != 18,
+        theme: const CalendarCarouselThemeData(
+          day: CalendarDayStyle(
+            textStyle: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+          ),
+        ),
+      ),
+    );
+
+    // A weekday, a weekend, the selected date, a disabled date, and an
+    // outside date (August 31).
+    for (final day in <String>['16', '19', '17', '18', '31']) {
+      final style = tester.widget<Text>(find.text(day)).style!;
+      expect(style.fontSize, 20, reason: day);
+      expect(style.fontWeight, FontWeight.w700, reason: day);
+    }
+  });
+
+  testWidgets('selection keeps the typography of event and resolver styles', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      CalendarCarousel<String>(
+        focusedDate: _focused,
+        selectedDate: _focused,
+        eventsForDate: (date) =>
+            date.day == 16 ? const <String>['event'] : const <String>[],
+        dayStyleResolver: (_, _) =>
+            const CalendarDayStyle(textStyle: TextStyle(fontSize: 18)),
+        theme: const CalendarCarouselThemeData(
+          withEvents: CalendarDayStyle(
+            textStyle: TextStyle(fontWeight: FontWeight.w900),
+          ),
+        ),
+      ),
+    );
+
+    final style = tester.widget<Text>(find.text('16')).style!;
+    expect(style.fontSize, 18);
+    expect(style.fontWeight, FontWeight.w900);
+    expect(style.color, _colors(tester).onPrimary);
+  });
+
+  for (final fraction in <double>[1, 0.8, 0.5]) {
+    testWidgets('weekday labels sit above their columns at $fraction', (
+      tester,
+    ) async {
+      await _pump(
+        tester,
+        CalendarCarousel<String>(
+          focusedDate: _focused,
+          firstDayOfWeek: CalendarWeekday.sunday,
+          paging: CalendarPagingConfig(viewportFraction: fraction),
+        ),
+      );
+
+      // September 13 through 19, 2026 is a Sunday-first week.
+      // Neighboring pages show the same numbers, so use the focused page's row.
+      final pageCenter = tester.getCenter(find.byType(PageView)).dx;
+      double columnCenter(int day) => find
+          .text('$day')
+          .evaluate()
+          .map((element) => tester.getCenter(find.byWidget(element.widget)).dx)
+          .reduce(
+            (a, b) => (a - pageCenter).abs() < (b - pageCenter).abs() ? a : b,
+          );
+      const labels = <String>['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+      for (var index = 0; index < labels.length; index++) {
+        expect(
+          tester.getCenter(find.text(labels[index])).dx,
+          moreOrLessEquals(columnCenter(13 + index), epsilon: 0.5),
+          reason: labels[index],
+        );
+      }
+    });
+  }
+
+  testWidgets('weekday insets do not shrink the labels when space is left', (
+    tester,
+  ) async {
+    Future<Size> labelSize(CalendarWeekdayConfig config) async {
+      await _pump(
+        tester,
+        CalendarCarousel<String>(focusedDate: _focused, weekdays: config),
+        height: 600,
+      );
+      return tester.getRect(find.text('Wed')).size;
+    }
+
+    final normal = await labelSize(const CalendarWeekdayConfig());
+    expect(
+      await labelSize(
+        const CalendarWeekdayConfig(margin: EdgeInsets.symmetric(vertical: 12)),
+      ),
+      normal,
+    );
+    expect(
+      await labelSize(
+        const CalendarWeekdayConfig(padding: EdgeInsets.symmetric(vertical: 8)),
+      ),
+      normal,
+    );
+  });
+
+  testWidgets('oversized weekday insets never starve the days or header', (
+    tester,
+  ) async {
+    for (final height in <double>[144, 180, 232, 260, 420]) {
+      await _pump(
+        tester,
+        CalendarCarousel<String>(
+          focusedDate: _focused,
+          weekdays: const CalendarWeekdayConfig(margin: EdgeInsets.all(400)),
+        ),
+        height: height,
+      );
+      expect(tester.takeException(), isNull);
+      expect(
+        tester.getSize(find.byType(PageView)).height,
+        greaterThanOrEqualTo(144),
+      );
+      expect(
+        find.byType(IconButton),
+        height >= 232 ? findsNWidgets(2) : findsNothing,
+      );
+    }
+  });
+
+  testWidgets('the selected day shows keyboard focus and hover', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      CalendarCarousel<String>(
+        focusedDate: _focused,
+        selectedDate: _focused,
+        onDateSelected: (_, _) {},
+      ),
+    );
+
+    final button = tester.widget<TextButton>(_dayButton('16'));
+    for (final state in <WidgetState>[
+      WidgetState.focused,
+      WidgetState.hovered,
+      WidgetState.pressed,
+    ]) {
+      final overlay = button.style!.overlayColor!.resolve(<WidgetState>{
+        state,
+      })!;
+      expect(overlay.withValues(alpha: 1), _colors(tester).onPrimary);
+      expect(overlay.a, greaterThan(0));
+    }
+  });
+
+  testWidgets('unstyled builder content is readable on the selected day', (
+    tester,
+  ) async {
+    for (final enabled in <bool>[true, false]) {
+      await _pump(
+        tester,
+        CalendarCarousel<String>(
+          focusedDate: _focused,
+          selectedDate: _focused,
+          isDateEnabled: (_) => enabled,
+          onDateSelected: (_, _) {},
+          dayBuilder: (_, day) => Center(child: Text('${day.date.day}')),
+        ),
+      );
+      final text = tester.renderObject<RenderParagraph>(find.text('16'));
+      expect(text.text.style!.color, _colors(tester).onPrimary);
+    }
+  });
+
+  testWidgets('the day fill covers the cell for any builder content', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      CalendarCarousel<String>(
+        focusedDate: _focused,
+        selectedDate: _focused,
+        onDateSelected: (_, _) {},
+        dayBuilder: (_, day) => Text('${day.date.day}'),
+      ),
+    );
+
+    final ink = find.ancestor(of: find.text('16'), matching: find.byType(Ink));
+    expect(tester.getSize(ink).width, greaterThan(40));
+    expect(
+      tester.getCenter(find.text('16')),
+      offsetMoreOrLessEquals(tester.getCenter(ink), epsilon: 0.5),
+    );
+  });
+
+  testWidgets('navigation at the range edge looks disabled', (tester) async {
+    await _pump(
+      tester,
+      CalendarCarousel<String>(
+        focusedDate: _focused,
+        firstDate: DateTime(2026, 9),
+        lastDate: DateTime(2026, 10, 31),
+        theme: const CalendarCarouselThemeData(
+          header: CalendarHeaderStyle(iconColor: Colors.red),
+        ),
+      ),
+    );
+
+    Color? iconColor(IconData icon) => tester
+        .renderObject<RenderParagraph>(
+          find.descendant(
+            of: find.byIcon(icon),
+            matching: find.byType(RichText),
+          ),
+        )
+        .text
+        .style!
+        .color;
+
+    expect(iconColor(Icons.chevron_right), Colors.red);
+    expect(
+      iconColor(Icons.chevron_left),
+      isSameColorAs(_colors(tester).onSurface.withValues(alpha: 0.38)),
+    );
+  });
+
+  testWidgets('the header title scales down instead of losing its year', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      CalendarCarousel<String>(focusedDate: _focused),
+      width: 160,
+      textScale: 3,
+    );
+
+    final title = tester.renderObject<RenderParagraph>(
+      find.descendant(
+        of: find.text('Sep 2026'),
+        matching: find.byType(RichText),
+      ),
+    );
+    expect(title.didExceedMaxLines, isFalse);
+    expect(title.size.width, greaterThan(160));
+    expect(tester.getRect(find.text('Sep 2026')).width, lessThan(160));
+  });
+
+  testWidgets('a side set on the day shape is painted', (tester) async {
+    const side = BorderSide(color: Colors.red, width: 3);
+    Future<ShapeDecoration> decorationOf(
+      CalendarCarouselThemeData theme,
+    ) async {
+      await _pump(
+        tester,
+        CalendarCarousel<String>(
+          focusedDate: _focused,
+          selectedDate: _focused,
+          theme: theme,
+        ),
+      );
+      return _decoration(tester, '16');
+    }
+
+    const shape = RoundedRectangleBorder(side: side);
+    expect(
+      (await decorationOf(
+        const CalendarCarouselThemeData(
+          selected: CalendarDayStyle(shape: shape),
+        ),
+      )).shape,
+      shape,
+    );
+    // An explicit border in the same style wins.
+    expect(
+      (await decorationOf(
+        const CalendarCarouselThemeData(
+          selected: CalendarDayStyle(
+            shape: shape,
+            border: BorderSide(color: Colors.green),
+          ),
+        ),
+      )).shape,
+      const RoundedRectangleBorder(side: BorderSide(color: Colors.green)),
+    );
+  });
+
+  testWidgets('today markers stay visible without container colors', (
+    tester,
+  ) async {
+    final today = DateTime.now();
+    Future<Color?> markerColor({Color? custom}) async {
+      await _pump(
+        tester,
+        CalendarCarousel<String>(
+          focusedDate: today,
+          eventsForDate: (date) =>
+              DateUtils.isSameDay(date, today) ? const ['event'] : const [],
+          theme: CalendarCarouselThemeData(
+            marker: CalendarMarkerStyle(color: custom),
+          ),
+        ),
+        theme: ThemeData(useMaterial3: false),
+      );
+      final dot = tester.widget<DecoratedBox>(_markerDot);
+      return (dot.decoration as BoxDecoration).color;
+    }
+
+    expect(await markerColor(), _colors(tester).onSecondaryContainer);
+    expect(await markerColor(custom: Colors.blue), Colors.blue);
+  });
+
+  testWidgets('overflow count spacing mirrors in right-to-left layouts', (
+    tester,
+  ) async {
+    Future<double> gap(TextDirection direction) async {
+      await _pump(
+        tester,
+        CalendarCarousel<String>(
+          focusedDate: _focused,
+          eventsForDate: (date) => date.day == 16
+              ? List<String>.filled(9, 'event')
+              : const <String>[],
+          theme: const CalendarCarouselThemeData(
+            marker: CalendarMarkerStyle(spacing: 8, maxVisible: 1),
+          ),
+        ),
+        direction: direction,
+        width: 700,
+      );
+      final count = tester.getRect(find.text('+8'));
+      final dot = tester.getRect(_markerDot);
+      return direction == TextDirection.ltr
+          ? count.left - dot.right
+          : dot.left - count.right;
+    }
+
+    expect(
+      await gap(TextDirection.rtl),
+      moreOrLessEquals(await gap(TextDirection.ltr), epsilon: 0.1),
+    );
+  });
+
+  testWidgets('an app-wide text button border does not outline each day', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      CalendarCarousel<String>(
+        focusedDate: _focused,
+        onDateSelected: (_, _) {},
+      ),
+      theme: ThemeData(
+        textButtonTheme: TextButtonThemeData(
+          style: TextButton.styleFrom(
+            side: const BorderSide(color: Colors.red),
+            elevation: 6,
+          ),
+        ),
+      ),
+    );
+
+    final material = tester.widget<Material>(
+      find
+          .descendant(of: _dayButton('16'), matching: find.byType(Material))
+          .first,
+    );
+    expect((material.shape! as OutlinedBorder).side, BorderSide.none);
+    expect(material.elevation, 0);
+  });
+
+  testWidgets('the weekday background spans the row of partial pages', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      CalendarCarousel<String>(
+        focusedDate: _focused,
+        paging: const CalendarPagingConfig(viewportFraction: 0.5),
+      ),
+    );
+    expect(tester.getSize(find.byType(WeekdayRow)).width, 360);
+  });
+}
+
+final _markerDot = find.byWidgetPredicate(
+  (widget) =>
+      widget is DecoratedBox &&
+      widget.decoration is BoxDecoration &&
+      (widget.decoration as BoxDecoration).shape == BoxShape.circle,
+);
+
+ColorScheme _colors(WidgetTester tester) =>
+    Theme.of(tester.element(find.byType(PageView))).colorScheme;
+
+Finder _dayButton(String day) =>
+    find.ancestor(of: find.text(day), matching: find.byType(TextButton)).first;
+
+ShapeDecoration _decoration(WidgetTester tester, String day) => tester
+    .widgetList<DecoratedBox>(
+      find.ancestor(of: find.text(day), matching: find.byType(DecoratedBox)),
+    )
+    .map((box) => box.decoration)
+    .whereType<ShapeDecoration>()
+    .first;
+
+Future<void> _pump(
+  WidgetTester tester,
+  Widget calendar, {
+  double width = 360,
+  double height = 420,
+  double textScale = 1,
+  TextDirection direction = TextDirection.ltr,
+  ThemeData? theme,
+}) async {
+  tester.view.devicePixelRatio = 1;
+  tester.view.physicalSize = const Size(1000, 1000);
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: theme,
+      themeAnimationDuration: Duration.zero,
+      home: MediaQuery(
+        data: MediaQueryData(textScaler: TextScaler.linear(textScale)),
+        child: Directionality(
+          textDirection: direction,
+          child: Scaffold(
+            body: Align(
+              alignment: Alignment.topLeft,
+              child: SizedBox(width: width, height: height, child: calendar),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.pump();
+}

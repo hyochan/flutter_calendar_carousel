@@ -12,6 +12,7 @@ class WeekdayRow extends StatelessWidget {
     required this.localeDate,
     required this.config,
     required this.style,
+    this.widthFactor = 1,
   });
 
   final int firstDayOfWeek;
@@ -19,18 +20,25 @@ class WeekdayRow extends StatelessWidget {
   final CalendarWeekdayConfig config;
   final CalendarWeekdayStyle style;
 
+  /// Fraction of the row that the labels occupy, matching the page below.
+  final double widthFactor;
+
   @override
   Widget build(BuildContext context) {
     if (!config.visible) return const SizedBox.shrink();
     return Container(
+      width: double.infinity,
       margin: config.margin,
       padding: config.padding,
       color: style.backgroundColor,
-      child: Row(
-        children: <Widget>[
-          for (var position = 0; position < DateTime.daysPerWeek; position++)
-            Expanded(child: _buildWeekday(context, position)),
-        ],
+      child: FractionallySizedBox(
+        widthFactor: widthFactor,
+        child: Row(
+          children: <Widget>[
+            for (var position = 0; position < DateTime.daysPerWeek; position++)
+              Expanded(child: _buildWeekday(context, position)),
+          ],
+        ),
       ),
     );
   }

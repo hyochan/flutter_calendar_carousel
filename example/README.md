@@ -37,15 +37,22 @@ class CalendarPreview extends StatefulWidget {
 
 class _CalendarPreviewState extends State<CalendarPreview> {
   DateTime selectedDate = DateTime.now();
+  DateTime focusedDate = DateTime.now();
 
   @override
   Widget build(BuildContext context) => SizedBox(
     height: 420,
     child: CalendarCarousel<String>.month(
       selectedDate: selectedDate,
-      focusedDate: selectedDate,
+      focusedDate: focusedDate,
       onDateSelected: (DateTime date, List<String> events) {
-        setState(() => selectedDate = date);
+        setState(() {
+          selectedDate = date;
+          focusedDate = date;
+        });
+      },
+      onPageChanged: (DateTime date) {
+        setState(() => focusedDate = date);
       },
     ),
   );

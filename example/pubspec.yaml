@@ -26,8 +26,6 @@ dependencies:
   flutter:
     sdk: flutter
 
-  intl: ^0.20.3
-
   flutter_calendar_carousel:
     # When depending on this package from a real application you should use:
     #   flutter_calendar_carousel: ^x.y.z

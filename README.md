@@ -43,7 +43,9 @@ flutter pub add material_ui
 ```
 
 Your app must host the calendar under a `material_ui` `MaterialApp`, or under
-a `Localizations` ancestor that includes `material_ui`'s Material delegates. See
+ancestors that provide `material_ui`'s Material localization delegates and an
+`Overlay`. With `useMaterial3: false`, it also needs a `Material` ancestor such
+as `Scaffold`. See
 [Material UI requirement](#material-ui-requirement).
 
 ## Quick start
@@ -95,7 +97,9 @@ changes at runtime.
 - `selectedDate` determines which day is visually selected. A tap does not
   mutate it; update it from `onDateSelected`.
 - `focusedDate` requests the visible month or week. Update it for external
-  navigation such as a Today button.
+  navigation such as a Today button. Only a changed value navigates, so also
+  store the date from `onPageChanged` in it. Otherwise, setting the same date
+  again after the user pages away does nothing.
 - `onPageChanged` reports the first day of the visible month or the configured
   first day of the visible week.
 
@@ -188,7 +192,8 @@ Widget buildStyledCalendar() => CalendarCarousel<Meeting>.month(
 
 The day-style priority is base → weekend → outside month → with events →
 `dayStyleResolver` → today → disabled → selected. Partial styles inherit
-unspecified values from the ambient Material theme. Outside-month position and
+unspecified values from the lower-priority styles and then from the ambient
+Material theme. Outside-month position and
 styling apply only to month pages; every date in a seven-day week page reports
 `CalendarMonthPosition.current`.
 
@@ -224,7 +229,9 @@ hour, instant, timezone offset, or `isUtc`.
 
 `locale` accepts a Flutter `Locale` and defaults to
 `Localizations.localeOf(context)`. Week labels, weekend detection, semantic
-date labels, and header formatting follow it. The built-in picker uses that
+date labels, and header formatting follow it. Day numbers always use Western
+digits; return localized numbers from `dayBuilder` when needed. The built-in
+picker uses that
 locale when the app provides matching Material localizations and otherwise
 falls back safely. `firstDayOfWeek` accepts `CalendarWeekday`; when omitted,
 locale data decides.
@@ -255,8 +262,9 @@ MaterialApp(
 
 There is no bridge in the other direction. Hosting 4.0 under a `MaterialApp`
 from `package:flutter/material.dart` fails (debug builds report
-`No MaterialLocalizations found.`), and a legacy `Theme` is not inherited. If
-your app has not migrated yet, keep depending on `^3.0.2`. The 3.x line uses
+`No MaterialLocalizations found.`) unless that app also provides `material_ui`'s
+delegates, and a legacy `Theme` is never inherited. If your app has not migrated
+yet, keep depending on `^3.0.2`. The 3.x line uses
 the in-framework libraries and can be hosted by either kind of app; under a
 `material_ui` app, wrap it in `MaterialUiCompatibilityBridge`.
 
@@ -279,8 +287,10 @@ so all three remain available without overflowing. On wide, low-height month
 layouts, the calendar automatically raises the preferred day aspect ratio so
 every week remains visible instead of clipping later rows. In severely constrained
 heights, it preserves the day grid and a 24-logical-pixel budget per possible
-row by hiding the header before the weekday row; custom header and weekday
-content is bounded to the same layout. Below 144 logical pixels, a six-week
+row by hiding the header before the weekday row; custom header content is bounded
+to the same layout. The weekday row is 24 logical pixels high, including
+its default 4-pixel bottom margin, and grows only for larger `margin` or
+`padding` values while space remains. Taller weekday content is clipped. Below 144 logical pixels, a six-week
 month cannot physically retain 24 pixels per row; with vertical page previews,
 that threshold is `144 / viewportFraction`. The calendar still renders every
 row without overflow. `dayPadding` only insets visuals—the complete grid cell
@@ -314,8 +324,10 @@ library the package is built on.
    See Flutter's
    [migration guide](https://docs.flutter.dev/release/breaking-changes/material-ui-and-cupertino-ui)
    for manual steps.
-3. Replace `flutter_localizations` delegates with
-   `GlobalMaterialLocalizations.delegates` from `material_ui`.
+3. Remove the `package:flutter_localizations/flutter_localizations.dart` import
+   and use `GlobalMaterialLocalizations.delegates` from `material_ui`. Both
+   packages export that name, so keeping both imports is an `ambiguous_import`
+   error.
 4. Remove any `MaterialUiCompatibilityBridge` you added only for this calendar;
    it is no longer needed. Keep it if other dependencies still use
    `package:flutter/material.dart`.
@@ -330,6 +342,9 @@ types, so existing configuration code compiles unchanged once the app imports
 
 3.0 intentionally removes the compatibility layer. There are no deprecated
 shims or model adapters.
+
+Two defaults also changed. `locale` was `'en'` and now follows the app. The date
+range was 2018 through one year from today and now spans 100 years on both sides.
 
 | 2.x API | 3.0 replacement |
 | --- | --- |
@@ -350,9 +365,12 @@ shims or model adapters.
 | Marker widget/icon/overflow options, `maxDot`, `showIconBehindDayText` | `markerBuilder` and `CalendarMarkerStyle` |
 | `markedDateCustomShapeBorder`, `markedDateCustomTextStyle` | `theme.withEvents` |
 | Individual day/today/selected/weekend/inactive colors, text, borders, shapes, and alignment | `CalendarCarouselThemeData` and `CalendarDayStyle` |
-| Header visibility, icons, title interaction, margins, callbacks | `CalendarHeaderConfig`, `CalendarHeaderStyle`, or `CalendarHeaderConfig.builder` |
-| `weekDay*`, `WeekdayFormat`, `customWeekDayBuilder` | `CalendarWeekdayConfig`, `CalendarWeekdayFormat`, `CalendarWeekdayStyle` |
-| `staticSixWeekFormat`, `showOnlyCurrentMonthDate`, `childAspectRatio`, `dayPadding` | `CalendarLayoutConfig` |
+| Header visibility, icons, title interaction, margins | `CalendarHeaderConfig`, `CalendarHeaderStyle` |
+| `headerText`, `onHeaderTitlePressed`, `onLeftArrowPressed`, `onRightArrowPressed` | `CalendarHeaderConfig.builder` |
+| `showWeekDays`, `upperCaseWeekDays`, `weekDay*`, `WeekdayFormat`, `customWeekDayBuilder` | `CalendarWeekdayConfig`, `CalendarWeekdayFormat` |
+| `weekdayTextStyle` | `CalendarWeekdayStyle` in `theme.weekday` |
+| `showOnlyCurrentMonthDate: true` | `CalendarLayoutConfig(showOutsideDays: false)` |
+| `staticSixWeekFormat`, `childAspectRatio`, `dayPadding` | `CalendarLayoutConfig` |
 | `isScrollable`, `scrollDirection`, `pageScrollPhysics`, `viewportFraction` | `CalendarPagingConfig` |
 | `width`, `height` | Parent constraints such as `SizedBox` |
 | `pageSnapping` | Removed; calendar pages always snap |

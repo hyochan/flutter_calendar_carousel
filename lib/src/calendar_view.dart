@@ -127,6 +127,9 @@ class CalendarDayDetails<T> {
   final DateTime pageAnchor;
 
   /// Fully resolved visual style for this day.
+  ///
+  /// Inside a [CalendarDayStyleResolver], this excludes the resolver's own
+  /// result and the higher-priority today, disabled, and selected styles.
   final CalendarDayStyle style;
 
   /// Whether [date] is outside [pageAnchor]'s month in month view.

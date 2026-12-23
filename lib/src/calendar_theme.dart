@@ -29,20 +29,25 @@ class CalendarDayStyle {
   /// Shape of the day button.
   final OutlinedBorder? shape;
 
-  /// Border applied to [shape].
+  /// Border applied to [shape], replacing the shape's own side.
   final BorderSide? border;
 
   /// Alignment of the default day content within its cell.
   final AlignmentGeometry? alignment;
 
   /// Merges the non-null properties of [other] over this style.
+  ///
+  /// A side set on [other]'s shape replaces this border unless [other] also
+  /// sets [border].
   CalendarDayStyle merge(CalendarDayStyle? other) {
     if (other == null) return this;
+    final otherSide = other.shape?.side ?? BorderSide.none;
     return CalendarDayStyle(
       textStyle: textStyle?.merge(other.textStyle) ?? other.textStyle,
       backgroundColor: other.backgroundColor ?? backgroundColor,
       shape: other.shape ?? shape,
-      border: other.border ?? border,
+      border:
+          other.border ?? (otherSide == BorderSide.none ? border : otherSide),
       alignment: other.alignment ?? alignment,
     );
   }
@@ -239,25 +244,23 @@ class CalendarCarouselThemeData {
         border: const BorderSide(color: Colors.transparent),
         alignment: Alignment.center,
       ),
+      // The state styles set only a color, so they inherit the typography of
+      // [day] and of the other lower-priority styles.
       outsideMonth: CalendarDayStyle(
-        textStyle: bodyStyle.copyWith(color: colors.onSurfaceVariant),
+        textStyle: TextStyle(color: colors.onSurfaceVariant),
       ),
-      weekend: CalendarDayStyle(
-        textStyle: bodyStyle.copyWith(color: colors.tertiary),
-      ),
+      weekend: CalendarDayStyle(textStyle: TextStyle(color: colors.tertiary)),
       withEvents: const CalendarDayStyle(),
       today: CalendarDayStyle(
-        textStyle: bodyStyle.copyWith(color: colors.onSecondaryContainer),
+        textStyle: TextStyle(color: colors.onSecondaryContainer),
         backgroundColor: colors.secondaryContainer,
         border: BorderSide(color: colors.secondary),
       ),
       disabled: CalendarDayStyle(
-        textStyle: bodyStyle.copyWith(
-          color: colors.onSurface.withValues(alpha: 0.38),
-        ),
+        textStyle: TextStyle(color: colors.onSurface.withValues(alpha: 0.38)),
       ),
       selected: CalendarDayStyle(
-        textStyle: bodyStyle.copyWith(color: colors.onPrimary),
+        textStyle: TextStyle(color: colors.onPrimary),
         backgroundColor: colors.primary,
         border: BorderSide(color: colors.primary),
       ),

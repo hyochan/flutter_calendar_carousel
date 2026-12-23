@@ -1,5 +1,52 @@
 ## [Unreleased]
 
+### Navigation
+
+- Fix the calendar flipping between two pages without end when the parent stores
+  the date from `onPageChanged` asynchronously and the user pages twice.
+  Introduced in 4.0.4.
+- Fix the header and the grid showing different pages when the calendar or an
+  ancestor uses a `PageStorageKey`.
+- Keep the visible page when the view, first weekday, or date range changes.
+  The calendar used to return to an older `focusedDate`, or to move back by one
+  page.
+- Open the correct week, and do not call `onPageChanged` on mount, when the
+  device and the app start weeks on different days.
+- Ignore scrolling inside custom day content while a page is dragged.
+- Do not attach the day grid to the route's primary scroll controller.
+- Fix a stuck page after the calendar collapses to zero size during a page
+  animation, and an exception when paging is disabled during a drag.
+- Keep keyboard focus on one page when `viewportFraction` is below one.
+- Send a page report to the current `onPageChanged` callback.
+
+### Rendering
+
+- Fix debug-mode layout exceptions with the default date range on fractional
+  widths, such as 411.43 logical pixels on many Android phones.
+- Apply the font size, weight, and spacing of `theme.day`, event, and
+  `dayStyleResolver` styles to weekend, outside, today, disabled, and selected
+  dates. Those states used to reset them.
+- Align weekday labels with the day columns when `viewportFraction` is below
+  one.
+- Let the weekday row grow for custom `margin` and `padding` instead of
+  shrinking its labels.
+- Paint a side that is set on `CalendarDayStyle.shape`.
+- Show keyboard focus and hover on the selected date, and keep unstyled
+  `dayBuilder` and `markerBuilder` content readable there.
+- Fill the complete day cell when `dayBuilder` returns a small widget.
+- Show unavailable previous and next buttons as disabled.
+- Scale the header title down instead of cutting off its year.
+- Keep today's default marker visible in themes without container colors.
+- Ignore the border and elevation of an app-wide `TextButtonTheme` in day cells.
+- Mirror the overflow count spacing in right-to-left layouts.
+
+### Locales
+
+- Use the complete `intl` data for locales that Flutter's localization delegates
+  lack, such as `mt`, `ar_DZ`, and `fr_CH`. This changes the first weekday of
+  some locales, for example to Monday for `en_MY`.
+- Use Traditional Chinese for `zh_Hant` and `zh_MO`.
+
 ## [4.0.4] - 2026-12-22
 
 - Fix the header showing another month after a page is dragged past halfway and
@@ -253,7 +300,7 @@ Multiple days selection using `addRange` method [#285](https://github.com/hyocha
 
 ## [2.0.2]
 
-Multiple days selection [#282](https://github.com/hyochan/flutter_calendar_carousel/pull/284)
+Multiple days selection [#284](https://github.com/hyochan/flutter_calendar_carousel/pull/284)
 
 ## [2.0.1]
 
@@ -441,7 +488,7 @@ Support null-safety [#260](https://github.com/hyochan/flutter_calendar_carousel/
 ## [1.3.3]
 
 - Fixed FlatButton fill and border color. [#37](https://github.com/hyochan/flutter_calendar_carousel/pull/37)
-- EventList bug fixing. [#37](https://github.com/hyochan/flutter_calendar_carousel/pull/36)
+- EventList bug fixing. [#36](https://github.com/hyochan/flutter_calendar_carousel/pull/36)
 
 ## [1.3.2]
 
