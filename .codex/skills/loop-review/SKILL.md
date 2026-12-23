@@ -48,7 +48,7 @@ unrelated cleanup, or destructive recovery. AGENTS.md safeguards still apply.
 2. For a new task, require a clean worktree for the files you will touch, run
    `git fetch origin`, switch to `main`, and run
    `git pull --ff-only --no-tags origin main`.
-3. Verify local `main` equals `origin/main`, then create a `codex/<topic>`
+3. Verify local `main` equals `origin/main`, then create a `<type>/<topic>`
    branch as `.claude/commands/commit.md` describes.
 4. Record the starting main SHA.
 

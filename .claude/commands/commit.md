@@ -12,7 +12,7 @@ merge, tag, publish, or release authority.
 ## Procedure
 
 1. Read `AGENTS.md`; confirm current branch, upstream, worktrees, and full status.
-2. If on `main`, create a scoped `codex/<topic>` branch unless the user supplied
+2. If on `main`, create a scoped `<type>/<topic>` branch unless the user supplied
    another valid branch name. The only exception is an explicit
    `loop-review-self` run, which commits its qualifying change on `main`.
 3. Run the relevant checks before staging.

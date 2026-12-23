@@ -74,7 +74,9 @@ versions through `dependency_overrides` merely to report everything as latest.
 - A requested review loop never implies merge authority. Stop at a clean,
   verified PR unless the user explicitly asks to merge. An explicit
   `loop-review` request is that authorization for its one change, including
-  the stable release; see `.codex/skills/loop-review/SKILL.md`.
+  the stable release; see `.codex/skills/loop-review/SKILL.md`. An explicit
+  `upgrade-game-model` request is that authorization for the fixes its run
+  proves, including one stable release when package users are affected; see `.codex/skills/upgrade-game-model/SKILL.md`.
 - Follow `.codex/skills/review-pr/SKILL.md` for review polling and
   `.claude/commands/review-pr.md` as the shared command entry point.
 
