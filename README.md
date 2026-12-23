@@ -99,7 +99,9 @@ changes at runtime.
 - `focusedDate` requests the visible month or week. Update it for external
   navigation such as a Today button. Only a changed value navigates, so also
   store the date from `onPageChanged` in it. Otherwise, setting the same date
-  again after the user pages away does nothing.
+  again after the user pages away does nothing. Store it within two seconds:
+  until then, the calendar takes a date on a reported page as that report and
+  does not report it again.
 - `onPageChanged` reports the first day of the visible month or the configured
   first day of the visible week.
 
@@ -290,7 +292,8 @@ heights, it preserves the day grid and a 24-logical-pixel budget per possible
 row by hiding the header before the weekday row; custom header content is bounded
 to the same layout. The weekday row is 24 logical pixels high, including
 its default 4-pixel bottom margin, and grows only for larger `margin` or
-`padding` values while space remains. Taller weekday content is clipped. Below 144 logical pixels, a six-week
+`padding` values while space remains and the header is not custom. Weekday
+builders therefore get at most 20 logical pixels of height by default. Below 144 logical pixels, a six-week
 month cannot physically retain 24 pixels per row; with vertical page previews,
 that threshold is `144 / viewportFraction`. The calendar still renders every
 row without overflow. `dayPadding` only insets visuals—the complete grid cell
@@ -343,8 +346,14 @@ types, so existing configuration code compiles unchanged once the app imports
 3.0 intentionally removes the compatibility layer. There are no deprecated
 shims or model adapters.
 
-Two defaults also changed. `locale` was `'en'` and now follows the app. The date
-range was 2018 through one year from today and now spans 100 years on both sides.
+These defaults also changed:
+
+- `locale` was `'en'` and now follows the app.
+- The date range was 2018 through one year from today and now spans 100 years on
+  both sides.
+- Today and the selected date were red and green and now follow the theme.
+- Days showed up to five markers without a count. They now show three markers and
+  the number of hidden events.
 
 | 2.x API | 3.0 replacement |
 | --- | --- |
@@ -367,8 +376,8 @@ range was 2018 through one year from today and now spans 100 years on both sides
 | Individual day/today/selected/weekend/inactive colors, text, borders, shapes, and alignment | `CalendarCarouselThemeData` and `CalendarDayStyle` |
 | Header visibility, icons, title interaction, margins | `CalendarHeaderConfig`, `CalendarHeaderStyle` |
 | `headerText`, `onHeaderTitlePressed`, `onLeftArrowPressed`, `onRightArrowPressed` | `CalendarHeaderConfig.builder` |
-| `showWeekDays`, `upperCaseWeekDays`, `weekDay*`, `WeekdayFormat`, `customWeekDayBuilder` | `CalendarWeekdayConfig`, `CalendarWeekdayFormat` |
-| `weekdayTextStyle` | `CalendarWeekdayStyle` in `theme.weekday` |
+| `showWeekDays`, `upperCaseWeekDays`, `weekDayFormat`, `weekDayMargin`, `weekDayPadding`, `WeekdayFormat`, `customWeekDayBuilder` | `CalendarWeekdayConfig`, `CalendarWeekdayFormat` |
+| `weekdayTextStyle`, `weekDayBackgroundColor` | `CalendarWeekdayStyle` in `theme.weekday` |
 | `showOnlyCurrentMonthDate: true` | `CalendarLayoutConfig(showOutsideDays: false)` |
 | `staticSixWeekFormat`, `childAspectRatio`, `dayPadding` | `CalendarLayoutConfig` |
 | `isScrollable`, `scrollDirection`, `pageScrollPhysics`, `viewportFraction` | `CalendarPagingConfig` |

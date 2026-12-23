@@ -70,9 +70,17 @@ class CalendarHeader extends StatelessWidget {
         config.nextIcon ?? _navigationIcon(Icons.chevron_right, details.onNext),
   );
 
-  // Without a color, a disabled button's icon uses the theme's disabled color.
-  Widget _navigationIcon(IconData icon, VoidCallback? onPressed) =>
-      Icon(icon, color: onPressed == null ? null : details.style.iconColor);
+  Widget _navigationIcon(IconData icon, VoidCallback? onPressed) {
+    final color = details.style.iconColor;
+    return Icon(
+      icon,
+      // Dim the configured color, because the theme's disabled color can match
+      // a custom header background.
+      color: onPressed == null
+          ? color?.withValues(alpha: color.a * 0.38)
+          : color,
+    );
+  }
 
   Widget _title() {
     final title = FittedBox(

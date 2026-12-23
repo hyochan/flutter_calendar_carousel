@@ -61,6 +61,108 @@ void main() {
     expect(host.reports.last, DateTime(2026, 11));
   });
 
+  testWidgets('a command to a page visited before is reported', (tester) async {
+    final host = await _pumpHost(tester);
+    for (var page = 0; page < 2; page++) {
+      await tester.tap(_nextButton());
+      await tester.pumpAndSettle();
+    }
+    host.reports.clear();
+    host.update(() => host.focusedDate = DateTime(2026, 6));
+    await tester.pumpAndSettle();
+    _expectPage(tester, DateTime(2026, 6), 'Jun 2026');
+    expect(host.reports, <DateTime>[DateTime(2026, 6)]);
+  });
+
+  testWidgets('a parent that never stores reports gets commands reported', (
+    tester,
+  ) async {
+    final host = await _pumpHost(
+      tester,
+      configure: (host) => host.storeReports = false,
+    );
+    for (var page = 0; page < 2; page++) {
+      await tester.tap(_nextButton());
+      await tester.pumpAndSettle();
+    }
+    host.reports.clear();
+    await tester.pump(const Duration(seconds: 3));
+    host.update(() => host.focusedDate = DateTime(2026, 6));
+    await tester.pumpAndSettle();
+    expect(host.reports, <DateTime>[DateTime(2026, 6)]);
+  });
+
+  testWidgets('storing the newest report forgets the older ones', (
+    tester,
+  ) async {
+    final host = await _pumpHost(
+      tester,
+      configure: (host) => host.storeReports = false,
+    );
+    for (var page = 0; page < 2; page++) {
+      await tester.tap(_nextButton());
+      await tester.pumpAndSettle();
+    }
+    host.update(() => host.focusedDate = DateTime(2026, 7));
+    await tester.pumpAndSettle();
+    host.reports.clear();
+    host.update(() => host.focusedDate = DateTime(2026, 6));
+    await tester.pumpAndSettle();
+    expect(host.reports, <DateTime>[DateTime(2026, 6)]);
+  });
+
+  testWidgets('an old report stored with another view is reported', (
+    tester,
+  ) async {
+    final host = await _pumpHost(
+      tester,
+      configure: (host) => host.storeReports = false,
+    );
+    for (var page = 0; page < 2; page++) {
+      await tester.tap(_nextButton());
+      await tester.pumpAndSettle();
+    }
+    host.reports.clear();
+    host.update(() {
+      host.focusedDate = DateTime(2026, 6);
+      host.view = CalendarView.week;
+    });
+    await tester.pumpAndSettle();
+    expect(host.reports, <DateTime>[DateTime(2026, 5, 31)]);
+  });
+
+  testWidgets('a parent that stores another day of the month settles', (
+    tester,
+  ) async {
+    final host = await _pumpHost(
+      tester,
+      configure: (host) => host
+        ..storeDelay = const Duration(milliseconds: 600)
+        ..storedDay = 13,
+    );
+    await tester.tap(_nextButton());
+    await _pumpFrames(tester, 2);
+    await tester.tap(_nextButton());
+    await _pumpFrames(tester, 200);
+    expect(host.reports, <DateTime>[DateTime(2026, 6), DateTime(2026, 7)]);
+    _expectPage(tester, DateTime(2026, 7), 'Jul 2026');
+  });
+
+  testWidgets('a focused date beyond the range shows once the range grows', (
+    tester,
+  ) async {
+    final host = await _pumpHost(
+      tester,
+      configure: (host) => host
+        ..focusedDate = DateTime(2026, 9, 10)
+        ..lastDate = DateTime(2026, 6, 30),
+    );
+    _expectPage(tester, DateTime(2026, 6), 'Jun 2026');
+    host.update(() => host.lastDate = DateTime(2026, 12, 31));
+    await tester.pumpAndSettle();
+    _expectPage(tester, DateTime(2026, 9), 'Sep 2026');
+  });
+
   testWidgets('PageStorageKey does not override controlled navigation', (
     tester,
   ) async {
@@ -86,20 +188,67 @@ void main() {
     _expectPage(tester, DateTime(2026, 5), 'May 2026');
   });
 
-  testWidgets('switching views keeps the page a controlled parent stored', (
+  testWidgets('switching views keeps every month', (tester) async {
+    final host = await _pumpHost(tester);
+    for (var month = 6; month <= 17; month++) {
+      await tester.tap(_nextButton());
+      await tester.pumpAndSettle();
+      final label = tester.widget<Text>(find.textContaining(' 202')).data!;
+      host.update(() => host.view = CalendarView.week);
+      await tester.pumpAndSettle();
+      expect(find.text(label), findsOneWidget);
+      host.update(() => host.view = CalendarView.month);
+      await tester.pumpAndSettle();
+      _expectPage(tester, DateTime(2026, month), label);
+    }
+  });
+
+  testWidgets('an initial date on the page start wins over the selection', (
     tester,
   ) async {
-    final host = await _pumpHost(tester);
-    await tester.tap(_nextButton());
-    await tester.pumpAndSettle();
-
+    final host = await _pumpHost(
+      tester,
+      configure: (host) => host
+        ..focusedDate = DateTime(2026, 6)
+        ..selectedDate = DateTime(2026, 6, 24),
+    );
     host.update(() => host.view = CalendarView.week);
     await tester.pumpAndSettle();
-    expect(find.text('Jun 2026'), findsOneWidget);
+    expect(_day(DateTime(2026, 6)), findsOneWidget);
+  });
 
-    host.update(() => host.view = CalendarView.month);
+  testWidgets('an ambient locale change keeps the visible week', (
+    tester,
+  ) async {
+    // Only the dependency changes. The calendar widget is not rebuilt.
+    final locale = ValueNotifier<Locale>(const Locale('en', 'US'));
+    addTearDown(locale.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ValueListenableBuilder<Locale>(
+            valueListenable: locale,
+            builder: (context, value, child) => Localizations.override(
+              context: context,
+              locale: value,
+              child: child,
+            ),
+            child: CalendarCarousel<String>.week(
+              focusedDate: DateTime(2026, 5, 13),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    for (var page = 0; page < 2; page++) {
+      await tester.tap(_nextButton());
+      await tester.pumpAndSettle();
+    }
+    locale.value = const Locale('en', 'GB');
     await tester.pumpAndSettle();
-    _expectPage(tester, DateTime(2026, 6), 'Jun 2026');
+    expect(_day(DateTime(2026, 5, 27)), findsOneWidget);
+    expect(_day(DateTime(2026, 5, 31)), findsOneWidget);
   });
 
   testWidgets('switching views keeps the page without a focused date', (
@@ -224,42 +373,37 @@ void main() {
     expect(host.reports, isEmpty);
   });
 
-  testWidgets(
-    'the day grid leaves the primary scroll controller alone',
-    (tester) async {
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: Column(
-              children: <Widget>[
-                SizedBox(
-                  height: 400,
-                  child: CalendarCarousel<String>(
-                    focusedDate: DateTime(2026, 5, 13),
+  testWidgets('the day grid leaves the primary scroll controller alone', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: Column(
+            children: <Widget>[
+              SizedBox(
+                height: 400,
+                child: CalendarCarousel<String>(
+                  focusedDate: DateTime(2026, 5, 13),
+                ),
+              ),
+              Expanded(
+                child: Scrollbar(
+                  thumbVisibility: true,
+                  child: ListView(
+                    primary: true,
+                    children: const <Widget>[SizedBox(height: 2000)],
                   ),
                 ),
-                Expanded(
-                  child: Scrollbar(
-                    thumbVisibility: true,
-                    child: ListView(
-                      primary: true,
-                      children: const <Widget>[SizedBox(height: 2000)],
-                    ),
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
-      );
-      await tester.pumpAndSettle();
-      expect(tester.takeException(), isNull);
-    },
-    variant: const TargetPlatformVariant(<TargetPlatform>{
-      TargetPlatform.android,
-      TargetPlatform.iOS,
-    }),
-  );
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  }, variant: _platforms);
 
   for (final axis in Axis.values) {
     testWidgets('collapsing during a ${axis.name} animation keeps its target', (
@@ -271,8 +415,7 @@ void main() {
       );
       await tester.tap(_nextButton());
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 16));
-      await tester.pump(const Duration(milliseconds: 16));
+      await _pumpFrames(tester, 2);
       host.update(
         () => host.size = axis == Axis.horizontal
             ? const Size(0, 460)
@@ -286,8 +429,36 @@ void main() {
       await tester.tap(_nextButton());
       await tester.pumpAndSettle();
       _expectPage(tester, DateTime(2026, 7), 'Jul 2026');
-    });
+      expect(host.reports, <DateTime>[DateTime(2026, 6), DateTime(2026, 7)]);
+    }, variant: _platforms);
   }
+
+  testWidgets('a date picked while the calendar is collapsed is shown', (
+    tester,
+  ) async {
+    final host = await _pumpHost(
+      tester,
+      configure: (host) =>
+          host.header = const CalendarHeaderConfig(enableDatePicker: true),
+    );
+    await tester.tap(find.text('May 2026'));
+    await tester.pumpAndSettle();
+    host.update(() => host.size = const Size(0, 460));
+    await tester.pumpAndSettle();
+    final dialog = find.byType(DatePickerDialog);
+    await tester.tap(
+      find.descendant(of: dialog, matching: find.byIcon(Icons.chevron_right)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.descendant(of: dialog, matching: find.text('20')));
+    await tester.pump();
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    host.update(() => host.size = const Size(400, 460));
+    await tester.pumpAndSettle();
+    _expectPage(tester, DateTime(2026, 6), 'Jun 2026');
+    expect(host.reports, <DateTime>[DateTime(2026, 6)]);
+  });
 
   testWidgets('disabling paging while a full page is held keeps that page', (
     tester,
@@ -312,21 +483,68 @@ void main() {
     expect(host.reports, <DateTime>[DateTime(2026, 6)]);
   });
 
-  testWidgets('keyboard focus finishes a page before its visible neighbor', (
+  testWidgets('keyboard focus skips the visible neighbors of a page', (
     tester,
   ) async {
+    final focused = <DateTime>[];
     final host = await _pumpHost(
       tester,
       configure: (host) => host
-        ..onDateSelected = ((_, _) {})
-        ..paging = const CalendarPagingConfig(viewportFraction: 0.8),
+        ..header = const CalendarHeaderConfig(visible: false)
+        ..paging = const CalendarPagingConfig(viewportFraction: 0.8)
+        ..dayBuilder = (_, day) => Focus(
+          onFocusChange: (value) {
+            if (value) focused.add(day.date);
+          },
+          child: const SizedBox.expand(),
+        ),
     );
-    for (var press = 0; press < 16; press++) {
+    for (var press = 0; press < 40; press++) {
       await tester.sendKeyEvent(LogicalKeyboardKey.tab);
       await tester.pumpAndSettle();
     }
+    expect(focused.take(3), <DateTime>[
+      DateTime(2026, 5),
+      DateTime(2026, 5, 2),
+      DateTime(2026, 5, 3),
+    ]);
+    expect(focused.where((date) => date.month != 5), isEmpty);
     expect(host.reports, isEmpty);
-    expect(find.text('May 2026'), findsOneWidget);
+  });
+
+  testWidgets('the traversal policy of the app orders the days', (
+    tester,
+  ) async {
+    final focused = <int>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: FocusTraversalGroup(
+            policy: OrderedTraversalPolicy(),
+            child: CalendarCarousel<String>(
+              focusedDate: DateTime(2026, 5, 13),
+              header: const CalendarHeaderConfig(visible: false),
+              dayBuilder: (_, day) => day.isOutsideMonth
+                  ? null
+                  : FocusTraversalOrder(
+                      order: NumericFocusOrder(-day.date.day.toDouble()),
+                      child: Focus(
+                        onFocusChange: (value) {
+                          if (value) focused.add(day.date.day);
+                        },
+                        child: const SizedBox.expand(),
+                      ),
+                    ),
+            ),
+          ),
+        ),
+      ),
+    );
+    for (var press = 0; press < 3; press++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+    }
+    expect(focused, <int>[31, 30, 29]);
   });
 
   testWidgets('a report uses the callback of the current widget', (
@@ -341,6 +559,11 @@ void main() {
     expect(host.reports, isEmpty);
   });
 }
+
+const _platforms = TargetPlatformVariant(<TargetPlatform>{
+  TargetPlatform.android,
+  TargetPlatform.iOS,
+});
 
 Future<void> _pumpFrames(WidgetTester tester, int count) async {
   for (var frame = 0; frame < count; frame++) {
@@ -395,6 +618,8 @@ class _HostState extends State<_Host> {
   ValueChanged<DateTime>? onPageChanged;
   bool storeReports = true;
   Duration? storeDelay;
+  int? storedDay;
+  CalendarHeaderConfig header = const CalendarHeaderConfig();
 
   @override
   void initState() {
@@ -407,6 +632,8 @@ class _HostState extends State<_Host> {
   void _handleReport(DateTime date) {
     reports.add(date);
     if (!storeReports) return;
+    final day = storedDay;
+    if (day != null) date = DateTime(date.year, date.month, day);
     final delay = storeDelay;
     if (delay == null) {
       setState(() => focusedDate = date);
@@ -433,6 +660,7 @@ class _HostState extends State<_Host> {
                 lastDate: lastDate,
                 firstDayOfWeek: firstDayOfWeek,
                 paging: paging,
+                header: header,
                 dayBuilder: dayBuilder,
                 onDateSelected: onDateSelected,
                 onPageChanged: onPageChanged ?? _handleReport,

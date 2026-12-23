@@ -6,17 +6,20 @@
   the date from `onPageChanged` asynchronously and the user pages twice.
   Introduced in 4.0.4.
 - Fix the header and the grid showing different pages when the calendar or an
-  ancestor uses a `PageStorageKey`.
+  ancestor uses a `PageStorageKey`. The calendar no longer saves its page there;
+  store the date from `onPageChanged` to restore it.
 - Keep the visible page when the view, first weekday, or date range changes.
   The calendar used to return to an older `focusedDate`, or to move back by one
-  page.
+  page. Switching from a month to the week view now shows the week of its fourth
+  day instead of its first.
 - Open the correct week, and do not call `onPageChanged` on mount, when the
   device and the app start weeks on different days.
 - Ignore scrolling inside custom day content while a page is dragged.
 - Do not attach the day grid to the route's primary scroll controller.
-- Fix a stuck page after the calendar collapses to zero size during a page
-  animation, and an exception when paging is disabled during a drag.
-- Keep keyboard focus on one page when `viewportFraction` is below one.
+- Fix a stuck or wrong page after the calendar collapses to zero size during a
+  page animation or while its date picker is open, and an exception when paging
+  is disabled during a drag.
+- Keep keyboard focus on the current page when `viewportFraction` is below one.
 - Send a page report to the current `onPageChanged` callback.
 
 ### Rendering
@@ -25,18 +28,21 @@
   widths, such as 411.43 logical pixels on many Android phones.
 - Apply the font size, weight, and spacing of `theme.day`, event, and
   `dayStyleResolver` styles to weekend, outside, today, disabled, and selected
-  dates. Those states used to reset them.
+  dates. Those states used to reset them. The state styles that
+  `CalendarCarouselThemeData.resolve` returns now contain only what is specific
+  to the state.
 - Align weekday labels with the day columns when `viewportFraction` is below
   one.
 - Let the weekday row grow for custom `margin` and `padding` instead of
-  shrinking its labels.
+  shrinking its labels, unless the header is custom.
 - Paint a side that is set on `CalendarDayStyle.shape`.
-- Show keyboard focus and hover on the selected date, and keep unstyled
-  `dayBuilder` and `markerBuilder` content readable there.
-- Fill the complete day cell when `dayBuilder` returns a small widget.
+- Show keyboard focus and hover on the selected date.
+- Fill the complete day cell when `dayBuilder` returns a small widget. An empty
+  widget therefore no longer hides the fill of today or the selected date.
 - Show unavailable previous and next buttons as disabled.
 - Scale the header title down instead of cutting off its year.
-- Keep today's default marker visible in themes without container colors.
+- Use today's text color for its default marker when the marker color is hard to
+  see on today's fill.
 - Ignore the border and elevation of an app-wide `TextButtonTheme` in day cells.
 - Mirror the overflow count spacing in right-to-left layouts.
 
@@ -44,8 +50,10 @@
 
 - Use the complete `intl` data for locales that Flutter's localization delegates
   lack, such as `mt`, `ar_DZ`, and `fr_CH`. This changes the first weekday of
-  some locales, for example to Monday for `en_MY`.
-- Use Traditional Chinese for `zh_Hant` and `zh_MO`.
+  some locales, for example to Monday for `en_MY`. The app's own `DateFormat`
+  results do not change.
+- Use Traditional Chinese for `zh_Hant` and `zh_MO`, and Simplified Chinese for
+  `zh_Hans_TW` and `zh_Hans_HK`.
 
 ## [4.0.4] - 2026-12-22
 

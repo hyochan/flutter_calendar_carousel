@@ -13,6 +13,7 @@ import 'package:flutter_calendar_carousel/src/calendar_view.dart';
 import 'package:flutter_calendar_carousel/src/weekday_row.dart';
 import 'package:intl/date_symbol_data_custom.dart';
 import 'package:intl/date_symbol_data_local.dart';
+import 'package:intl/date_symbols.dart';
 import 'package:intl/date_time_patterns.dart';
 import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
@@ -39,7 +40,9 @@ const double _weekdayChromeExtent = 24;
 const double _defaultWeekdayInsetExtent = 4;
 const double _minimumHeaderChromeExtent = 64;
 const double _minimumMarkerContrast = 3;
-const int _maximumUnconfirmedReports = 16;
+
+/// How long a parent may take to store a page report in focusedDate.
+const _reportConfirmationTime = Duration(seconds: 2);
 
 /// A lazy, accessible month or week calendar for any application event type.
 ///
@@ -206,6 +209,9 @@ class CalendarCarousel<T> extends StatefulWidget {
   final CalendarWeekday? firstDayOfWeek;
 
   /// Builds content for each rendered date, or returns `null` for the default.
+  ///
+  /// Use the colors of [CalendarDayDetails.style] for content drawn on the
+  /// day's own fill, such as the fill of the selected date.
   final CalendarDayBuilder<T>? dayBuilder;
 
   /// Builds the marker layer for an event date.
@@ -257,7 +263,8 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
   // Whether [_reportedAnchor] was sent to the parent.
   bool _hasReported = false;
   // Reports that have not come back as focusedDate yet, oldest first.
-  final List<DateTime> _unconfirmedReports = <DateTime>[];
+  final List<({DateTime date, Duration sentAt})> _unconfirmedReports =
+      <({DateTime date, Duration sentAt})>[];
   bool _initialized = false;
   // Kept for the lifetime of the state so that a rebuild after midnight does
   // not shift the default range and reset the visible page.
@@ -327,12 +334,12 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
     // A parent that stores reports asynchronously can return an older one after
     // the calendar sent the next. Follow it, but do not report it again, or both
     // sides chase each other forever.
+    _forgetOldReports();
     final returnsReport =
         focusChanged &&
+        !structureChanged &&
         widget.focusedDate != null &&
-        _unconfirmedReports.any(
-          (report) => isSameDate(report, widget.focusedDate!),
-        );
+        _indexOfReportOnPage(_pager.pageFor(widget.focusedDate!)) >= 0;
 
     // A parent that stores onPageChanged in focusedDate confirms a page the
     // calendar already shows or is animating to. Leave that movement alone.
@@ -344,22 +351,9 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
       return;
     }
 
-    final DateTime requestedTarget;
-    if (focusChanged && widget.focusedDate != null) {
-      requestedTarget = widget.focusedDate!;
-    } else if (_requestedPage != null) {
-      requestedTarget = _focusDateForPage(oldPager, oldPage);
-    } else if (structureChanged && _isFocusChosenOnPage(oldPager, oldPage)) {
-      requestedTarget = widget.focusedDate!;
-    } else if (structureChanged &&
-        widget.selectedDate != null &&
-        _isDateOnPage(widget.selectedDate!, oldPager, oldPage)) {
-      requestedTarget = widget.selectedDate!;
-    } else if (structureChanged) {
-      requestedTarget = _focusDateForPage(oldPager, oldPage);
-    } else {
-      requestedTarget = _targetDate;
-    }
+    final requestedTarget = focusChanged && widget.focusedDate != null
+        ? widget.focusedDate!
+        : _dateToKeep(oldPager, oldPage);
 
     _configurePager(requestedTarget);
     if (structureChanged ||
@@ -370,7 +364,7 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
             (hadPendingRequest || hadActiveScroll)) ||
         !isSameDate(oldAnchor, _targetDate)) {
       _replaceController();
-      if (returnsReport && isSameDate(_targetDate, widget.focusedDate!)) {
+      if (returnsReport) {
         _reportedAnchor = _targetDate;
       } else {
         _reportPage(_targetDate);
@@ -391,15 +385,7 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
     _setLocale(locale);
     if (oldFirstDayOfWeek == _firstDayOfWeek) return;
 
-    final target = _requestedPage != null
-        ? _focusDateForPage(oldPager, oldPage)
-        : _isFocusChosenOnPage(oldPager, oldPage)
-        ? widget.focusedDate!
-        : widget.selectedDate != null &&
-              _isDateOnPage(widget.selectedDate!, oldPager, oldPage)
-        ? widget.selectedDate!
-        : _focusDateForPage(oldPager, oldPage);
-    _configurePager(target);
+    _configurePager(_dateToKeep(oldPager, oldPage));
     _replaceController();
     _reportPage(_targetDate);
   }
@@ -407,21 +393,23 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
   void _setLocale(Locale locale) {
     _effectiveLocale = locale;
     initializeDateFormatting(locale.toString());
-    final localeName = _resolveIntlLocale(locale);
+    final localeName = _resolveDateLocale(locale);
     _localeDate = DateFormat.yMMM(localeName);
     _semanticDate = DateFormat.yMMMMd(localeName);
     _firstDayOfWeek = _resolveFirstDayOfWeek();
   }
 
-  String _resolveIntlLocale(Locale locale) {
+  String _resolveDateLocale(Locale locale) {
     final language = locale.languageCode;
     final country = locale.countryCode;
     final script = locale.scriptCode;
     final candidates = <String>[
       locale.toString(),
-      if (country != null) '${language}_$country',
+      // intl names Traditional Chinese by region only, so a region must not
+      // override an explicit Simplified script.
+      if (country != null && !(language == 'zh' && script == 'Hans'))
+        '${language}_$country',
       if (script != null) '${language}_$script',
-      // intl names Traditional Chinese by region only.
       if (language == 'zh' && country == 'MO' && script != 'Hans')
         'zh_HK'
       else if (language == 'zh' && script == 'Hant')
@@ -429,26 +417,33 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
       language,
       'en_US',
     ];
-    return candidates.firstWhere(_ensureDateFormatting);
+    return candidates.map(_dateLocaleFor).nonNulls.first;
   }
 
-  /// Whether intl has date data for [localeName], adding it when necessary.
+  /// The name under which intl has date data for [localeName], if any.
   ///
   /// Flutter's localization delegates register a smaller table, after which
-  /// [initializeDateFormatting] no longer adds the locales that it lacks.
-  bool _ensureDateFormatting(String localeName) {
-    if (DateFormat.localeExists(localeName)) return true;
+  /// [initializeDateFormatting] no longer adds the locales that it lacks. Those
+  /// are added under a private name, because intl's table is global and the
+  /// host app's own date formats must not change when a calendar is mounted.
+  String? _dateLocaleFor(String localeName) {
+    if (DateFormat.localeExists(localeName)) return localeName;
+    final privateName = 'flutter_calendar_carousel_$localeName';
+    if (DateFormat.localeExists(privateName)) return privateName;
     final symbols = dateTimeSymbolMap()[localeName];
     final patterns = dateTimePatternMap()[localeName];
     if (symbols == null || patterns == null || symbols.NAME != localeName) {
-      return false;
+      return null;
     }
     initializeDateFormattingCustom(
-      locale: localeName,
-      symbols: symbols,
+      locale: privateName,
+      symbols: DateSymbols.deserializeFromMap(<String, dynamic>{
+        ...symbols.serializeToMap(),
+        'NAME': privateName,
+      }),
       patterns: patterns,
     );
-    return true;
+    return privateName;
   }
 
   int _resolveFirstDayOfWeek() =>
@@ -507,19 +502,31 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
   bool _isFocusChosenOnPage(CalendarPager pager, int page) {
     final focusedDate = widget.focusedDate;
     return focusedDate != null &&
-        _isDateOnPage(focusedDate, pager, page) &&
+        pager.pageFor(focusedDate) == page &&
         !(_hasReported && isSameDate(focusedDate, _reportedAnchor));
   }
 
   bool _isFocusConfirmation(DateTime focusedDate) {
     final page = _pager.pageFor(focusedDate);
-    if (page == _requestedPage) return true;
-    final index = _unconfirmedReports.indexWhere(
-      (report) => isSameDate(report, focusedDate),
+    final index = _indexOfReportOnPage(page);
+    if (index >= 0) _unconfirmedReports.removeRange(0, index + 1);
+    return page == _requestedPage ||
+        (index >= 0 && _requestedPage == null && page == _page);
+  }
+
+  /// Compares pages because a parent can store another date of the same page.
+  int _indexOfReportOnPage(int page) => _unconfirmedReports.indexWhere(
+    (report) => _pager.pageFor(report.date) == page,
+  );
+
+  /// Forgets reports that the parent evidently does not store.
+  ///
+  /// Setting focusedDate to one of those pages is a new command.
+  void _forgetOldReports() {
+    final now = SchedulerBinding.instance.currentSystemFrameTimeStamp;
+    _unconfirmedReports.removeWhere(
+      (report) => now - report.sentAt > _reportConfirmationTime,
     );
-    if (index < 0) return false;
-    _unconfirmedReports.removeRange(0, index + 1);
-    return _requestedPage == null && page == _page;
   }
 
   bool _sameNullableDate(DateTime? first, DateTime? second) {
@@ -541,11 +548,17 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
     return distance >= 0 && distance < DateTime.daysPerWeek;
   }
 
-  DateTime _focusDateForPage(CalendarPager pager, int page) {
-    final anchor = pager.anchorForPage(page);
-    return pager.view == CalendarView.week
-        ? addCalendarDays(anchor, 3)
-        : anchor;
+  /// A date that keeps [page] visible after the layout changes.
+  DateTime _dateToKeep(CalendarPager pager, int page) {
+    if (_requestedPage == null) {
+      if (_isFocusChosenOnPage(pager, page)) return widget.focusedDate!;
+      final selectedDate = widget.selectedDate;
+      if (selectedDate != null && _isDateOnPage(selectedDate, pager, page)) {
+        return selectedDate;
+      }
+    }
+    // The fourth day of a month is always in a week labeled with that month.
+    return addCalendarDays(pager.anchorForPage(page), 3);
   }
 
   @override
@@ -573,6 +586,7 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
     final weekdayRow = WeekdayRow(
       firstDayOfWeek: _firstDayOfWeek,
       localeDate: _localeDate,
+      languageCode: _effectiveLocale.languageCode,
       config: widget.weekdays,
       style: resolvedTheme.weekday,
       widthFactor: widget.paging.axis == Axis.horizontal
@@ -599,7 +613,8 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
             childrenDelegate: _PageChildDelegate(
               // Keep keyboard focus from alternating between a page and its
               // visible neighbor.
-              (context, index) => FocusTraversalGroup(
+              (context, index) => ExcludeFocus(
+                excluding: index != _page,
                 child: widget.view == CalendarView.week
                     ? _buildWeekPage(index, resolvedTheme)
                     : _buildMonthPage(index, resolvedTheme),
@@ -642,12 +657,15 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
         var weekdayExtent = _weekdayChromeExtent;
         if (showWeekdays) {
           // Custom insets may use only the space that the page rows and the
-          // default header leave over.
+          // header leave over. A custom header's height is unknown here, so it
+          // keeps all of that space.
           final direction = Directionality.of(context);
-          final headerExtent = showHeader
-              ? kMinInteractiveDimension +
-                    widget.header.margin.resolve(direction).vertical
-              : 0.0;
+          final headerExtent = !showHeader
+              ? 0.0
+              : widget.header.builder != null
+              ? chromeBudget
+              : kMinInteractiveDimension +
+                    widget.header.margin.resolve(direction).vertical;
           final insetExtent =
               widget.weekdays.margin.resolve(direction).vertical +
               widget.weekdays.padding.resolve(direction).vertical;
@@ -886,9 +904,12 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
       return SizedBox.expand(child: semantics);
     }
 
-    // The default foreground and overlay use the primary color, which is also
-    // the default fill of the selected day.
-    final foregroundColor = details.isSelected
+    // The default overlay uses the primary color, which is also the default fill
+    // of the selected day. An app-wide overlay takes precedence.
+    final overlayColor =
+        details.isSelected &&
+            details.style.backgroundColor?.a == 1 &&
+            TextButtonTheme.of(context).style?.overlayColor == null
         ? details.style.textStyle?.color
         : null;
     return SizedBox.expand(
@@ -901,8 +922,7 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
           shape: visualShape.copyWith(side: BorderSide.none),
           side: BorderSide.none,
           elevation: 0,
-          foregroundColor: foregroundColor,
-          disabledForegroundColor: foregroundColor,
+          overlayColor: overlayColor,
           backgroundColor: Colors.transparent,
         ),
         onPressed: details.isEnabled && widget.onDateSelected != null
@@ -925,22 +945,28 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
     }
     final color = markerStyle.color;
     final background = details.style.backgroundColor;
-    // Color schemes without container roles fill today with a color close to
-    // the default marker's.
+    final textColor = details.style.textStyle?.color;
+    // Today's fill can be close to the default marker color, for example in
+    // color schemes without container roles.
     if (details.isToday &&
         widget.theme.marker.color == null &&
         color != null &&
+        textColor != null &&
         background != null &&
-        background.a == 1 &&
-        _contrastRatio(color, background) < _minimumMarkerContrast) {
-      return details.style.textStyle?.color ?? color;
+        background.a == 1) {
+      final contrast = _contrastRatio(color, background);
+      if (contrast < _minimumMarkerContrast &&
+          _contrastRatio(textColor, background) > contrast) {
+        return textColor;
+      }
     }
     return color;
   }
 
-  double _contrastRatio(Color first, Color second) {
-    final a = first.computeLuminance() + 0.05;
-    final b = second.computeLuminance() + 0.05;
+  double _contrastRatio(Color foreground, Color background) {
+    final a =
+        Color.alphaBlend(foreground, background).computeLuminance() + 0.05;
+    final b = background.computeLuminance() + 0.05;
     return math.max(a, b) / math.min(a, b);
   }
 
@@ -1039,6 +1065,8 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
     if (reportRequest) _reportPage(_pager.anchorForPage(page));
     if (!animate) {
       controller.jumpToPage(page);
+      // Without an extent, the page view moves without a notification.
+      if (_page != page) _applyPageChange(page);
       _requestedPage = null;
       return;
     }
@@ -1115,6 +1143,8 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
   }
 
   void _handlePageChanged(int page) {
+    // A page view without an extent reports a meaningless page.
+    if (_pageViewExtent == 0) return;
     if (page == _page) {
       // The scroll returned to the settled page, so nothing is left to apply.
       if (_pendingPage != null) setState(() => _pendingPage = null);
@@ -1152,14 +1182,15 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
     _reportedAnchor = anchor;
     if (widget.onPageChanged == null) return;
     _hasReported = true;
-    // A parent that never stores reports must not grow this list.
-    if (_unconfirmedReports.length == _maximumUnconfirmedReports) {
-      _unconfirmedReports.removeAt(0);
-    }
-    _unconfirmedReports.add(anchor);
     final date = dateOnly(anchor);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) widget.onPageChanged?.call(date);
+      if (!mounted) return;
+      _forgetOldReports();
+      _unconfirmedReports.add((
+        date: date,
+        sentAt: SchedulerBinding.instance.currentSystemFrameTimeStamp,
+      ));
+      widget.onPageChanged?.call(date);
     });
   }
 

@@ -61,18 +61,19 @@ class CalendarWeekdayConfig {
 
   /// Optional builder for each weekday label.
   ///
-  /// The row has a fixed height, so content taller than 20 logical pixels is
-  /// clipped.
+  /// By default, the content gets at most 20 logical pixels of height.
   final CalendarWeekdayBuilder? builder;
 
   /// Space surrounding the complete weekday row.
   ///
-  /// The row grows for larger values only while the calendar has spare height.
+  /// The row grows for larger values only while the calendar has spare height and
+  /// no custom header.
   final EdgeInsetsGeometry margin;
 
   /// Space inside the complete weekday row.
   ///
-  /// The row grows for larger values only while the calendar has spare height.
+  /// The row grows for larger values only while the calendar has spare height and
+  /// no custom header.
   final EdgeInsetsGeometry padding;
 }
 

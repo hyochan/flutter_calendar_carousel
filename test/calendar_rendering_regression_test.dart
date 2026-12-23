@@ -124,6 +124,44 @@ void main() {
     });
   }
 
+  testWidgets('weekday labels keep the full width of vertical pages', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      CalendarCarousel<String>(
+        focusedDate: _focused,
+        firstDayOfWeek: CalendarWeekday.sunday,
+        paging: const CalendarPagingConfig(
+          axis: Axis.vertical,
+          viewportFraction: 0.8,
+        ),
+      ),
+    );
+    final page = tester.getRect(find.byType(PageView));
+    expect(
+      tester.getCenter(find.text('Sun')).dx,
+      moreOrLessEquals(page.left + page.width / 14, epsilon: 0.5),
+    );
+  });
+
+  testWidgets('today keeps the typography of its day', (tester) async {
+    final today = DateTime.now();
+    await _pump(
+      tester,
+      CalendarCarousel<String>(
+        focusedDate: today,
+        layout: const CalendarLayoutConfig(showOutsideDays: false),
+        theme: const CalendarCarouselThemeData(
+          day: CalendarDayStyle(textStyle: TextStyle(fontSize: 20)),
+        ),
+      ),
+    );
+    final style = tester.widget<Text>(find.text('${today.day}')).style!;
+    expect(style.fontSize, 20);
+    expect(style.color, _colors(tester).onSecondaryContainer);
+  });
+
   testWidgets('weekday insets do not shrink the labels when space is left', (
     tester,
   ) async {
@@ -168,10 +206,15 @@ void main() {
         tester.getSize(find.byType(PageView)).height,
         greaterThanOrEqualTo(144),
       );
-      expect(
-        find.byType(IconButton),
-        height >= 232 ? findsNWidgets(2) : findsNothing,
-      );
+      final showsHeader = height >= 232;
+      expect(find.byType(IconButton), findsNWidgets(showsHeader ? 2 : 0));
+      if (showsHeader) {
+        // At 232, only the smallest header fits beside the page rows.
+        expect(
+          tester.getSize(find.byType(IconButton).first).height,
+          height == 232 ? 32 : 48,
+        );
+      }
     }
   });
 
@@ -201,23 +244,96 @@ void main() {
     }
   });
 
-  testWidgets('unstyled builder content is readable on the selected day', (
+  testWidgets('selection does not recolor unstyled builder content', (
     tester,
   ) async {
-    for (final enabled in <bool>[true, false]) {
-      await _pump(
-        tester,
-        CalendarCarousel<String>(
-          focusedDate: _focused,
-          selectedDate: _focused,
-          isDateEnabled: (_) => enabled,
-          onDateSelected: (_, _) {},
-          dayBuilder: (_, day) => Center(child: Text('${day.date.day}')),
+    // The builder can paint its own background, which the calendar cannot see.
+    await _pump(
+      tester,
+      CalendarCarousel<String>(
+        focusedDate: _focused,
+        selectedDate: _focused,
+        onDateSelected: (_, _) {},
+        dayBuilder: (_, day) => ColoredBox(
+          color: Colors.amber,
+          child: Center(child: Text('${day.date.day}')),
         ),
-      );
-      final text = tester.renderObject<RenderParagraph>(find.text('16'));
-      expect(text.text.style!.color, _colors(tester).onPrimary);
-    }
+      ),
+    );
+    Color? color(String day) =>
+        tester.renderObject<RenderParagraph>(find.text(day)).text.style!.color;
+    expect(color('16'), color('15'));
+  });
+
+  testWidgets('an app-wide overlay color applies to the selected day', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      CalendarCarousel<String>(
+        focusedDate: _focused,
+        selectedDate: _focused,
+        onDateSelected: (_, _) {},
+      ),
+      theme: ThemeData(
+        textButtonTheme: const TextButtonThemeData(
+          style: ButtonStyle(
+            overlayColor: WidgetStatePropertyAll<Color>(Colors.transparent),
+          ),
+        ),
+      ),
+    );
+    final ink = tester.widget<InkWell>(
+      find.descendant(of: _dayButton('16'), matching: find.byType(InkWell)),
+    );
+    expect(
+      ink.overlayColor!.resolve(<WidgetState>{WidgetState.hovered}),
+      Colors.transparent,
+    );
+  });
+
+  testWidgets('state colors replace a foreground paint', (tester) async {
+    await _pump(
+      tester,
+      CalendarCarousel<String>(
+        focusedDate: _focused,
+        selectedDate: _focused,
+        theme: CalendarCarouselThemeData(
+          day: CalendarDayStyle(
+            textStyle: TextStyle(foreground: Paint()..color = Colors.purple),
+          ),
+        ),
+      ),
+    );
+    Color color(String day) =>
+        tester.widget<Text>(find.text(day)).style!.foreground!.color;
+    expect(color('15'), isSameColorAs(Colors.purple));
+    expect(color('16'), isSameColorAs(_colors(tester).onPrimary));
+    expect(color('19'), isSameColorAs(_colors(tester).tertiary));
+  });
+
+  testWidgets('a tall custom header keeps the space of weekday insets', (
+    tester,
+  ) async {
+    await _pump(
+      tester,
+      CalendarCarousel<String>(
+        focusedDate: _focused,
+        weekdays: const CalendarWeekdayConfig(
+          padding: EdgeInsets.symmetric(vertical: 8),
+        ),
+        header: CalendarHeaderConfig(
+          builder: (_, _) => const Column(
+            children: <Widget>[
+              SizedBox(width: 40, height: 60),
+              SizedBox(width: 40, height: 40),
+            ],
+          ),
+        ),
+      ),
+      height: 300,
+    );
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('the day fill covers the cell for any builder content', (
@@ -235,6 +351,7 @@ void main() {
 
     final ink = find.ancestor(of: find.text('16'), matching: find.byType(Ink));
     expect(tester.getSize(ink).width, greaterThan(40));
+    expect(tester.getSize(find.text('16')).width, lessThan(30));
     expect(
       tester.getCenter(find.text('16')),
       offsetMoreOrLessEquals(tester.getCenter(ink), epsilon: 0.5),
@@ -268,7 +385,7 @@ void main() {
     expect(iconColor(Icons.chevron_right), Colors.red);
     expect(
       iconColor(Icons.chevron_left),
-      isSameColorAs(_colors(tester).onSurface.withValues(alpha: 0.38)),
+      isSameColorAs(Colors.red.withValues(alpha: 0.38)),
     );
   });
 
@@ -336,7 +453,7 @@ void main() {
     tester,
   ) async {
     final today = DateTime.now();
-    Future<Color?> markerColor({Color? custom}) async {
+    Future<Color?> markerColor({Color? custom, Color? fill}) async {
       await _pump(
         tester,
         CalendarCarousel<String>(
@@ -345,6 +462,7 @@ void main() {
               DateUtils.isSameDay(date, today) ? const ['event'] : const [],
           theme: CalendarCarouselThemeData(
             marker: CalendarMarkerStyle(color: custom),
+            today: CalendarDayStyle(backgroundColor: fill),
           ),
         ),
         theme: ThemeData(useMaterial3: false),
@@ -353,8 +471,17 @@ void main() {
       return (dot.decoration as BoxDecoration).color;
     }
 
-    expect(await markerColor(), _colors(tester).onSecondaryContainer);
+    final color = await markerColor();
+    final textColor = _colors(tester).onSecondaryContainer;
+    expect(color, textColor);
     expect(await markerColor(custom: Colors.blue), Colors.blue);
+    // The text color would be even harder to see than the marker's.
+    expect(await markerColor(fill: const Color(0xFFE0E0E0)), isNot(textColor));
+    // A translucent fill shows the calendar's background instead.
+    expect(
+      await markerColor(fill: Colors.blue.withValues(alpha: 0.1)),
+      isNot(textColor),
+    );
   });
 
   testWidgets('overflow count spacing mirrors in right-to-left layouts', (

@@ -43,13 +43,22 @@ class CalendarDayStyle {
     if (other == null) return this;
     final otherSide = other.shape?.side ?? BorderSide.none;
     return CalendarDayStyle(
-      textStyle: textStyle?.merge(other.textStyle) ?? other.textStyle,
+      textStyle: _mergeTextStyles(textStyle, other.textStyle),
       backgroundColor: other.backgroundColor ?? backgroundColor,
       shape: other.shape ?? shape,
       border:
           other.border ?? (otherSide == BorderSide.none ? border : otherSide),
       alignment: other.alignment ?? alignment,
     );
+  }
+
+  static TextStyle? _mergeTextStyles(TextStyle? base, TextStyle? other) {
+    final merged = base?.merge(other) ?? other;
+    final color = other?.color;
+    if (merged?.foreground == null || color == null) return merged;
+    // [TextStyle.merge] ignores a color when the base style has a foreground
+    // paint, which would hide the color of every date state.
+    return merged!.copyWith(foreground: Paint()..color = color);
   }
 }
 
@@ -187,7 +196,8 @@ class CalendarCarouselThemeData {
   /// Creates a collection of partial styles.
   ///
   /// Call [resolve] inside a build method to fill unspecified properties from
-  /// the ambient Material theme.
+  /// the ambient Material theme. Date states other than [day] receive colors
+  /// only, so that they inherit the typography of lower-priority styles.
   const CalendarCarouselThemeData({
     this.day = const CalendarDayStyle(),
     this.outsideMonth = const CalendarDayStyle(),
@@ -232,6 +242,9 @@ class CalendarCarouselThemeData {
   final CalendarMarkerStyle marker;
 
   /// Resolves unspecified colors and typography from Flutter's ambient theme.
+  ///
+  /// Typography is filled for [day], [header], and [weekday]. Use
+  /// [resolveDayStyle] to get the complete style of another date state.
   CalendarCarouselThemeData resolve(BuildContext context) {
     final material = Theme.of(context);
     final colors = material.colorScheme;

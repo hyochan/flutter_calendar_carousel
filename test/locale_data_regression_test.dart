@@ -1,5 +1,6 @@
 import 'package:flutter_calendar_carousel/flutter_calendar_carousel.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 
 // intl keeps its locale tables in global state. This file stays separate so
@@ -43,6 +44,22 @@ void main() {
     );
   });
 
+  testWidgets('a calendar does not change the date formats of its app', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: GlobalMaterialLocalizations.delegates,
+        home: const SizedBox(),
+      ),
+    );
+    // No other test may use this locale, because intl's tables are global.
+    String format() => DateFormat.yMd('fr_CH').format(DateTime(2026, 8, 12));
+    final before = format();
+    await pumpLocale(tester, const Locale('fr', 'CH'));
+    expect(format(), before);
+  });
+
   testWidgets('a region without data falls back to its language', (
     tester,
   ) async {
@@ -74,6 +91,11 @@ void main() {
         languageCode: 'zh',
         scriptCode: 'Hans',
         countryCode: 'MO',
+      ),
+      Locale.fromSubtags(
+        languageCode: 'zh',
+        scriptCode: 'Hans',
+        countryCode: 'TW',
       ),
     ]) {
       await pumpLocale(tester, locale);
