@@ -27,6 +27,10 @@ These change what package users see or hear, so a review run must not apply them
   reporting it makes both sides chase each other forever. The calendar treats a
   date as such a report for two seconds. Pages that the parent asked for itself
   are reported again, up to eight times in a row.
+- **Storing a report without rebuilding can change the month on a view change.**
+  The calendar then sees the stored date and the new view at once and cannot tell
+  the date from a choice of the parent, such as the first day of a month. The
+  README asks for `setState`.
 - **Week view can throw a debug assertion on the last page of a range of about a
   century** at a few fractional widths. It is floating-point rounding inside
   Flutter's sliver layout, and release builds are not affected.
