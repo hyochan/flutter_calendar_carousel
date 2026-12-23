@@ -101,8 +101,8 @@ changes at runtime.
   store the date from `onPageChanged` in it. Otherwise, setting the same date
   again after the user pages away does nothing. Store it right away, at the
   latest within two seconds: after that, fast paging can make the calendar jump
-  back and forth. If you do not store it and set `focusedDate` to a page that was
-  reported in the last two seconds, the calendar moves there without calling
+  back and forth. If you do not store it and set `focusedDate` to a page that the
+  user reached in the last two seconds, the calendar moves there without calling
   `onPageChanged`.
 - `onPageChanged` reports the first day of the visible month or the configured
   first day of the visible week.

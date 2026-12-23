@@ -12,6 +12,7 @@
   The calendar used to return to an older `focusedDate`, or to move back by one
   page. Switching from a month to the week view now shows the week of its fourth
   day instead of its first, unless the focused or selected date is in that month.
+- Keep a swiped page when the layout changes before the swipe comes to rest.
 - Open the correct week, and do not call `onPageChanged` on mount, when the
   device and the app start weeks on different days.
 - Ignore scrolling inside custom day content while a page is dragged.
@@ -24,8 +25,8 @@
 
 ### Rendering
 
-- Fix debug-mode layout exceptions with the default date range on fractional
-  widths, such as 411.43 logical pixels on many Android phones.
+- Fix debug-mode layout exceptions near today in the default date range on
+  fractional widths, such as 411.43 logical pixels on many Android phones.
 - Apply the font size, weight, and spacing of `theme.day`, event, and
   `dayStyleResolver` styles to weekend, outside, today, disabled, and selected
   dates. Those states used to reset them. The state styles that

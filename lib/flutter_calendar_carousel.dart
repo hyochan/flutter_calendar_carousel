@@ -44,6 +44,10 @@ const double _minimumMarkerContrast = 3;
 /// How long a parent may take to store a page report in focusedDate.
 const _reportConfirmationTime = Duration(seconds: 2);
 
+/// How often a page that the parent asked for is reported again while its
+/// earlier report could still come back.
+const _maximumRepeatedCommands = 8;
+
 /// A lazy, accessible month or week calendar for any application event type.
 ///
 /// Place the calendar in a finite-height parent such as a [SizedBox].
@@ -258,15 +262,18 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
   int _navigationRequest = 0;
   bool _pickerInProgress = false;
   int? _pendingPage;
+  // Whether a finger holds the page, which can still return to the old one.
+  bool _isDragging = false;
   // Extent of the page view along the paging axis at its last layout.
   double? _pageViewExtent;
   // Anchor the parent currently knows: the initial page or the last report.
   late DateTime _reportedAnchor;
-  // Whether [_reportedAnchor] was sent to the parent.
-  bool _hasReported = false;
-  // Reports that have not come back as focusedDate yet, oldest first.
-  final List<({DateTime date, Duration sentAt})> _unconfirmedReports =
-      <({DateTime date, Duration sentAt})>[];
+  // Date that the parent chose itself, until the user moves to another page.
+  DateTime? _chosenDate;
+  // Reports that have not come back as focusedDate yet, oldest first. The
+  // commands count how often the parent, not the user, asked for the page.
+  final List<({DateTime date, Duration sentAt, int commands})>
+  _unconfirmedReports = <({DateTime date, Duration sentAt, int commands})>[];
   bool _initialized = false;
   // Kept for the lifetime of the state so that a rebuild after midnight does
   // not shift the default range and reset the visible page.
@@ -286,6 +293,7 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
         widget.focusedDate ?? widget.selectedDate ?? DateTime.now(),
       );
       _reportedAnchor = _targetDate;
+      _chosenDate = widget.focusedDate;
       _controller = _createPageController();
     } else if (locale != _effectiveLocale) {
       _updateLocale(locale);
@@ -300,7 +308,7 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
     final hadActiveScroll =
         _controller.hasClients &&
         _controller.position.isScrollingNotifier.value;
-    final oldPage = _requestedPage ?? _page;
+    final oldPage = _isDragging ? _page : _destinationPage;
     final oldAnchor = _targetDate;
     final oldFirstDayOfWeek = _firstDayOfWeek;
     final oldMinimumDate = _minimumDate;
@@ -329,19 +337,32 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
     if (!structureChanged &&
         !axisChanged &&
         !viewportChanged &&
-        !focusChanged) {
+        (!focusChanged || widget.focusedDate == null)) {
       return;
+    }
+
+    _forgetOldReports();
+    if (focusChanged &&
+        !_unconfirmedReports.any(
+          (report) => _sameNullableDate(report.date, widget.focusedDate),
+        )) {
+      _chosenDate = widget.focusedDate;
     }
 
     // A parent that stores reports asynchronously can return an older one after
     // the calendar sent the next. Follow it, but do not report it again, or both
-    // sides chase each other forever.
-    _forgetOldReports();
+    // sides chase each other forever. A page that the parent asked for itself
+    // can be asked for again, but only so often for the same reason.
+    final returnedReport =
+        focusChanged && !structureChanged && widget.focusedDate != null
+        ? _indexOfReportOnPage(_pager.pageFor(widget.focusedDate!))
+        : -1;
+    final commands = returnedReport < 0
+        ? 0
+        : _unconfirmedReports[returnedReport].commands;
     final returnsReport =
-        focusChanged &&
-        !structureChanged &&
-        widget.focusedDate != null &&
-        _indexOfReportOnPage(_pager.pageFor(widget.focusedDate!)) >= 0;
+        returnedReport >= 0 &&
+        (commands == 0 || commands >= _maximumRepeatedCommands);
 
     // A parent that stores onPageChanged in focusedDate confirms a page the
     // calendar already shows or is animating to. Leave that movement alone.
@@ -369,7 +390,7 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
       if (returnsReport) {
         _reportedAnchor = _targetDate;
       } else {
-        _reportPage(_targetDate);
+        _reportPage(_targetDate, commands: focusChanged ? commands + 1 : 0);
       }
     }
   }
@@ -382,7 +403,7 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
 
   void _updateLocale(Locale locale) {
     final oldPager = _pager;
-    final oldPage = _requestedPage ?? _page;
+    final oldPage = _isDragging ? _page : _destinationPage;
     final oldFirstDayOfWeek = _firstDayOfWeek;
     _setLocale(locale);
     if (oldFirstDayOfWeek == _firstDayOfWeek) return;
@@ -493,19 +514,9 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
     _navigationRequest++;
     _requestedPage = null;
     _pendingPage = null;
+    _isDragging = false;
     _controller = _createPageController();
     oldController.dispose();
-  }
-
-  /// Whether the parent chose focusedDate on [page].
-  ///
-  /// A date that the user has paged away from, or that only repeats the
-  /// calendar's own report, says nothing about where a changed layout belongs.
-  bool _isFocusChosenOnPage(CalendarPager pager, int page) {
-    final focusedDate = widget.focusedDate;
-    return focusedDate != null &&
-        pager.pageFor(focusedDate) == page &&
-        !(_hasReported && isSameDate(focusedDate, _reportedAnchor));
   }
 
   bool _isFocusConfirmation(DateTime focusedDate) {
@@ -553,7 +564,10 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
   /// A date that keeps [page] visible after the layout changes.
   DateTime _dateToKeep(CalendarPager pager, int page) {
     if (_requestedPage == null) {
-      if (_isFocusChosenOnPage(pager, page)) return widget.focusedDate!;
+      final chosenDate = _chosenDate;
+      if (chosenDate != null && pager.pageFor(chosenDate) == page) {
+        return chosenDate;
+      }
       final selectedDate = widget.selectedDate;
       if (selectedDate != null && _isDateOnPage(selectedDate, pager, page)) {
         return selectedDate;
@@ -1113,6 +1127,13 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
   }
 
   bool _handleScrollNotification(ScrollNotification notification) {
+    if (notification.depth == 0) {
+      if (notification is ScrollUpdateNotification) {
+        _isDragging = notification.dragDetails != null;
+      } else if (notification is ScrollEndNotification) {
+        _isDragging = false;
+      }
+    }
     // When scroll ends and we have a pending page change, apply it.
     // This defers the state update until after the scroll gesture completes,
     // preventing the calendar from snapping unexpectedly.
@@ -1170,6 +1191,7 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
 
   void _applyPageChange(int page) {
     _pendingPage = null;
+    _chosenDate = null;
     final anchor = _pager.anchorForPage(page);
     setState(() {
       _page = page;
@@ -1179,11 +1201,10 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
   }
 
   /// Reports [anchor] unless the parent already knows it.
-  void _reportPage(DateTime anchor) {
+  void _reportPage(DateTime anchor, {int commands = 0}) {
     if (isSameDate(anchor, _reportedAnchor)) return;
     _reportedAnchor = anchor;
     if (widget.onPageChanged == null) return;
-    _hasReported = true;
     final date = dateOnly(anchor);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -1191,6 +1212,7 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
       _unconfirmedReports.add((
         date: date,
         sentAt: SchedulerBinding.instance.currentSystemFrameTimeStamp,
+        commands: commands,
       ));
       widget.onPageChanged?.call(date);
     });

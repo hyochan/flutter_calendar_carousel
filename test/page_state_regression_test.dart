@@ -36,7 +36,50 @@ void main() {
     await _pumpFrames(tester, 200);
 
     _expectPage(tester, DateTime(2026, 10), 'Oct 2026');
-    expect(host.reports, <DateTime>[DateTime(2026, 6), DateTime(2026, 10)]);
+    // The late June report moves the calendar once more before it settles.
+    expect(host.reports, <DateTime>[
+      DateTime(2026, 6),
+      DateTime(2026, 10),
+      DateTime(2026, 10),
+    ]);
+  });
+
+  testWidgets('quick commands to and fro are all reported', (tester) async {
+    // The parent uses focusedDate only for commands and does not store reports.
+    final host = await _pumpHost(
+      tester,
+      configure: (host) => host.storeReports = false,
+    );
+    const months = <int>[6, 7, 6, 5, 6, 5, 6, 5];
+    for (final month in months) {
+      host.update(() => host.focusedDate = DateTime(2026, month));
+      await _pumpFrames(tester, 10);
+      _expectPage(
+        tester,
+        DateTime(2026, month),
+        '${const <int, String>{5: 'May', 6: 'Jun', 7: 'Jul'}[month]} 2026',
+      );
+    }
+    expect(host.reports, <DateTime>[
+      for (final month in months) DateTime(2026, month),
+    ]);
+  });
+
+  testWidgets('quick commands to an asynchronous parent settle', (
+    tester,
+  ) async {
+    final host = await _pumpHost(
+      tester,
+      configure: (host) => host.storeDelay = const Duration(milliseconds: 300),
+    );
+    for (final month in <int>[6, 7]) {
+      host.update(() => host.focusedDate = DateTime(2026, month));
+      await _pumpFrames(tester, 8);
+    }
+    await _pumpFrames(tester, 500);
+    final reports = host.reports.length;
+    await _pumpFrames(tester, 200);
+    expect(host.reports, hasLength(reports));
   });
 
   testWidgets('storing an older report late still allows new commands', (
@@ -202,6 +245,74 @@ void main() {
       _expectPage(tester, DateTime(2026, month), label);
     }
   });
+
+  testWidgets('a chosen date stays visible after the view changes', (
+    tester,
+  ) async {
+    for (final storeReports in <bool>[true, false]) {
+      await tester.pumpWidget(const SizedBox());
+      final host = await _pumpHost(
+        tester,
+        configure: (host) => host.storeReports = storeReports,
+      );
+      // Saturday, August 1 is the first day of its page and the last of its
+      // week.
+      host.update(() => host.focusedDate = DateTime(2026, 8));
+      await tester.pumpAndSettle();
+      host.update(() => host.view = CalendarView.week);
+      await tester.pumpAndSettle();
+      expect(_day(DateTime(2026, 8)), findsOneWidget);
+
+      // Sunday, May 31 starts a week whose other days are in June.
+      host.update(() => host.focusedDate = DateTime(2026, 5, 31));
+      await tester.pumpAndSettle();
+      host.update(() => host.view = CalendarView.month);
+      await tester.pumpAndSettle();
+      _expectPage(tester, DateTime(2026, 5), 'May 2026');
+    }
+  });
+
+  testWidgets('a date the user paged away from does not choose the month', (
+    tester,
+  ) async {
+    final host = await _pumpHost(
+      tester,
+      configure: (host) => host
+        ..storeReports = false
+        ..focusedDate = DateTime(2026, 6, 30),
+    );
+    await tester.tap(_nextButton());
+    await tester.pumpAndSettle();
+    for (final view in <CalendarView>[CalendarView.week, CalendarView.month]) {
+      host.update(() => host.view = view);
+      await tester.pumpAndSettle();
+      expect(find.text('Jul 2026'), findsOneWidget);
+    }
+  });
+
+  final changes = <String, void Function(_HostState host)>{
+    'view': (host) => host.view = CalendarView.week,
+    'range': (host) => host.lastDate = DateTime(2030),
+    'first weekday': (host) => host.firstDayOfWeek = CalendarWeekday.monday,
+    'axis': (host) =>
+        host.paging = const CalendarPagingConfig(axis: Axis.vertical),
+    'locale': (host) => host.locale = const Locale('en', 'GB'),
+    'cleared date': (host) => host.focusedDate = null,
+  };
+  for (final MapEntry(key: name, value: change) in changes.entries) {
+    testWidgets('a $name change keeps the page of a finishing swipe', (
+      tester,
+    ) async {
+      final host = await _pumpHost(tester);
+      await tester.fling(find.byType(PageView), const Offset(-150, 0), 1000);
+      await _pumpFrames(tester, 20);
+      expect(host.reports, isEmpty);
+      host.update(() => change(host));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Jun'), findsOneWidget);
+      expect(host.reports, hasLength(1));
+    }, variant: _platforms);
+  }
 
   testWidgets('an initial date on the page start wins over the selection', (
     tester,
