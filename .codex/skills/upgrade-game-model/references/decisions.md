@@ -25,7 +25,11 @@ These change what package users see or hear, so a review run must not apply them
   without reporting it.** A slow asynchronous parent can therefore pull back a
   user who taps quickly. Ignoring such a date would lose real commands, and
   reporting it makes both sides chase each other forever. The calendar treats a
-  date as such a report for two seconds.
+  date as such a report for two seconds. Pages that the parent asked for itself
+  are reported again, up to eight times in a row.
+- **Week view can throw a debug assertion on the last page of a range of about a
+  century** at a few fractional widths. It is floating-point rounding inside
+  Flutter's sliver layout, and release builds are not affected.
 - **Selection does not change the text color of an unstyled `dayBuilder`.** The
   builder can paint its own background, which the calendar cannot see.
 - **An empty `dayBuilder` widget does not hide the fill of today or the selected
