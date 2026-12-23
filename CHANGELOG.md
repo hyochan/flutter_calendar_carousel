@@ -4,14 +4,14 @@
 
 - Fix the calendar flipping between two pages without end when the parent stores
   the date from `onPageChanged` asynchronously and the user pages twice.
-  Introduced in 4.0.4.
+  4.0.4 made this happen with short delays too.
 - Fix the header and the grid showing different pages when the calendar or an
   ancestor uses a `PageStorageKey`. The calendar no longer saves its page there;
   store the date from `onPageChanged` to restore it.
 - Keep the visible page when the view, first weekday, or date range changes.
   The calendar used to return to an older `focusedDate`, or to move back by one
   page. Switching from a month to the week view now shows the week of its fourth
-  day instead of its first.
+  day instead of its first, unless the focused or selected date is in that month.
 - Open the correct week, and do not call `onPageChanged` on mount, when the
   device and the app start weeks on different days.
 - Ignore scrolling inside custom day content while a page is dragged.

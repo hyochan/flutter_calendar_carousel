@@ -61,6 +61,7 @@ void main() {
       CalendarCarousel<String>(
         focusedDate: _focused,
         selectedDate: _focused,
+        isDateEnabled: (date) => date.day != 18,
         eventsForDate: (date) =>
             date.day == 17 ? const <String>['event'] : const <String>[],
         dayStyleResolver: (_, day) {
@@ -72,6 +73,7 @@ void main() {
           weekend: CalendarDayStyle(backgroundColor: Colors.blue),
           outsideMonth: CalendarDayStyle(backgroundColor: Colors.grey),
           withEvents: CalendarDayStyle(backgroundColor: Colors.amber),
+          disabled: CalendarDayStyle(backgroundColor: Colors.purple),
           selected: CalendarDayStyle(backgroundColor: Colors.red),
         ),
       ),
@@ -81,8 +83,43 @@ void main() {
     expect(seen[DateTime(2026, 9, 19)]!.backgroundColor, Colors.blue);
     expect(seen[DateTime(2026, 8, 31)]!.backgroundColor, Colors.grey);
     expect(seen[DateTime(2026, 9, 17)]!.backgroundColor, Colors.amber);
-    // Selection ranks above the resolver.
+    // Disabled and selected rank above the resolver.
+    expect(seen[DateTime(2026, 9, 18)]!.backgroundColor, Colors.white);
     expect(seen[_focused]!.backgroundColor, Colors.white);
+  });
+
+  testWidgets('the resolver does not see the style of today', (tester) async {
+    CalendarDayStyle? seen;
+    await _pump(
+      tester,
+      CalendarCarousel<String>(
+        focusedDate: DateTime.now(),
+        dayStyleResolver: (_, day) {
+          if (day.isToday) seen = day.style;
+          return null;
+        },
+        theme: const CalendarCarouselThemeData(
+          today: CalendarDayStyle(backgroundColor: Colors.lime),
+        ),
+      ),
+    );
+    expect(seen!.backgroundColor, Colors.transparent);
+  });
+
+  testWidgets('the locale decides which days are the weekend', (tester) async {
+    final weekend = <int>{};
+    await _pump(
+      tester,
+      CalendarCarousel<String>.week(
+        focusedDate: _focused,
+        locale: const Locale('ar', 'EG'),
+        dayBuilder: (_, day) {
+          if (day.isWeekend) weekend.add(day.date.weekday);
+          return null;
+        },
+      ),
+    );
+    expect(weekend, <int>{DateTime.friday, DateTime.saturday});
   });
 
   testWidgets('today is marked and styled', (tester) async {

@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
 void main() {
-  for (final delay in <int>[50, 100, 600]) {
+  for (final delay in <int>[50, 100, 600, 1900]) {
     testWidgets('a parent that stores reports after ${delay}ms settles', (
       tester,
     ) async {
@@ -16,7 +16,7 @@ void main() {
       await tester.tap(_nextButton());
       await tester.pump(const Duration(milliseconds: 32));
       await tester.tap(_nextButton());
-      await _pumpFrames(tester, 120);
+      await _pumpFrames(tester, 300);
 
       _expectPage(tester, DateTime(2026, 7), 'Jul 2026');
       expect(host.reports, <DateTime>[DateTime(2026, 6), DateTime(2026, 7)]);
@@ -86,7 +86,7 @@ void main() {
       await tester.pumpAndSettle();
     }
     host.reports.clear();
-    await tester.pump(const Duration(seconds: 3));
+    await tester.pump(const Duration(milliseconds: 2100));
     host.update(() => host.focusedDate = DateTime(2026, 6));
     await tester.pumpAndSettle();
     expect(host.reports, <DateTime>[DateTime(2026, 6)]);

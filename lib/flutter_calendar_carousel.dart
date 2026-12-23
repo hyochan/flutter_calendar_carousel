@@ -177,6 +177,8 @@ class CalendarCarousel<T> extends StatefulWidget {
   /// Date whose month or week should be visible.
   ///
   /// A changed value navigates to its page and is clamped to the date range.
+  /// Store the date from [onPageChanged] here, so that setting an earlier date
+  /// again is a change.
   final DateTime? focusedDate;
 
   /// Called for an enabled date with its rendered immutable event snapshot.

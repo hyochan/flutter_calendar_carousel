@@ -484,6 +484,21 @@ void main() {
     );
   });
 
+  testWidgets('only today replaces the default marker color', (tester) async {
+    await _pump(
+      tester,
+      CalendarCarousel<String>(
+        focusedDate: _focused,
+        eventsForDate: (date) =>
+            date.day == 16 ? const <String>['event'] : const <String>[],
+        dayStyleResolver: (_, _) =>
+            const CalendarDayStyle(backgroundColor: Colors.deepPurple),
+      ),
+    );
+    final dot = tester.widget<DecoratedBox>(_markerDot);
+    expect((dot.decoration as BoxDecoration).color, _colors(tester).primary);
+  });
+
   testWidgets('overflow count spacing mirrors in right-to-left layouts', (
     tester,
   ) async {

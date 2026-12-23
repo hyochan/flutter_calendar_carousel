@@ -44,8 +44,8 @@ flutter pub add material_ui
 
 Your app must host the calendar under a `material_ui` `MaterialApp`, or under
 ancestors that provide `material_ui`'s Material localization delegates and an
-`Overlay`. With `useMaterial3: false`, it also needs a `Material` ancestor such
-as `Scaffold`. See
+`Overlay`. The built-in date picker also needs a `Navigator`, and
+`useMaterial3: false` needs a `Material` ancestor such as `Scaffold`. See
 [Material UI requirement](#material-ui-requirement).
 
 ## Quick start
@@ -99,9 +99,11 @@ changes at runtime.
 - `focusedDate` requests the visible month or week. Update it for external
   navigation such as a Today button. Only a changed value navigates, so also
   store the date from `onPageChanged` in it. Otherwise, setting the same date
-  again after the user pages away does nothing. Store it within two seconds:
-  until then, the calendar takes a date on a reported page as that report and
-  does not report it again.
+  again after the user pages away does nothing. Store it right away, at the
+  latest within two seconds: after that, fast paging can make the calendar jump
+  back and forth. If you do not store it and set `focusedDate` to a page that was
+  reported in the last two seconds, the calendar moves there without calling
+  `onPageChanged`.
 - `onPageChanged` reports the first day of the visible month or the configured
   first day of the visible week.
 
@@ -194,9 +196,10 @@ Widget buildStyledCalendar() => CalendarCarousel<Meeting>.month(
 
 The day-style priority is base → weekend → outside month → with events →
 `dayStyleResolver` → today → disabled → selected. Partial styles inherit
-unspecified values from the lower-priority styles and then from the ambient
-Material theme. Outside-month position and
-styling apply only to month pages; every date in a seven-day week page reports
+unspecified values from the ambient Material theme. Font size, weight, and other
+typography also carry over from lower-priority styles, but weekend, outside,
+today, disabled, and selected dates keep their own theme colors unless you set
+them. Outside-month position and styling apply only to month pages; every date in a seven-day week page reports
 `CalendarMonthPosition.current`.
 
 When `paging.viewportFraction` is below one, month pages suppress outside-month
