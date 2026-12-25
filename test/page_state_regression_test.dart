@@ -437,6 +437,25 @@ void main() {
     _expectPage(tester, DateTime(2026, 6), 'Jun 2026');
   });
 
+  testWidgets('a chosen date counts when a view change shows its month', (
+    tester,
+  ) async {
+    final host = await _pumpHost(
+      tester,
+      configure: (host) => host
+        ..storeReports = false
+        ..view = CalendarView.week,
+    );
+    await tester.tap(_nextButton());
+    await tester.pumpAndSettle();
+    expect(_day(DateTime(2026, 5, 13)), findsNothing);
+    for (final view in <CalendarView>[CalendarView.month, CalendarView.week]) {
+      host.update(() => host.view = view);
+      await tester.pumpAndSettle();
+      expect(_day(DateTime(2026, 5, 13)), findsOneWidget);
+    }
+  });
+
   testWidgets('a date the user paged away from does not choose the month', (
     tester,
   ) async {

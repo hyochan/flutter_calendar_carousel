@@ -384,6 +384,11 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
         : _dateToKeep(oldPager, oldPage);
 
     _configurePager(requestedTarget);
+    // A month can hold the chosen date although the week before it did not. The
+    // reverse says nothing, because the calendar picked that week itself.
+    if (structureChanged && widget.view == CalendarView.month) {
+      _chosenDate ??= _focusChosenOnPage(_page);
+    }
     if (structureChanged ||
         axisChanged ||
         viewportChanged ||
@@ -569,6 +574,16 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
     }
     final distance = calendarDaysBetween(anchor, normalizedDate);
     return distance >= 0 && distance < DateTime.daysPerWeek;
+  }
+
+  /// The focused date if it is on [page] and the parent chose it.
+  DateTime? _focusChosenOnPage(int page) {
+    final focusedDate = widget.focusedDate;
+    return focusedDate != null &&
+            !_isFocusReport &&
+            _isDateOnPage(focusedDate, _pager, page)
+        ? focusedDate
+        : null;
   }
 
   /// A date that keeps [page] visible after the layout changes.
@@ -1202,13 +1217,7 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
 
   void _applyPageChange(int page) {
     _pendingPage = null;
-    final focusedDate = widget.focusedDate;
-    _chosenDate =
-        focusedDate != null &&
-            !_isFocusReport &&
-            _isDateOnPage(focusedDate, _pager, page)
-        ? focusedDate
-        : null;
+    _chosenDate = _focusChosenOnPage(page);
     final anchor = _pager.anchorForPage(page);
     setState(() {
       _page = page;
