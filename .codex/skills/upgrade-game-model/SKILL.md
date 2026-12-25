@@ -19,16 +19,17 @@ prereleases, force-pushes, tag changes, direct product-code commits to `main`,
 or changes to repository settings. Report those as proposals instead.
 
 This run can edit the workflow files that govern it. Follow this skill,
-`AGENTS.md`, and the review, merge, and release rules as they were on
-`origin/main` when the run started, so that a run cannot loosen the rules that
-judge it.
+`AGENTS.md`, and the review, merge, and release rules as they were at the
+starting SHA from section 1, so that a run cannot loosen the rules that judge it.
 
 ## 1. Baseline
 
 1. Read `AGENTS.md`, `README.md`, and
    `.codex/skills/upgrade-game-model/references/decisions.md`.
-2. Fetch, then work in a new worktree from `origin/main`. Leave the user's
-   checkout as it is.
+2. Fetch, record the SHA of `origin/main` as the starting SHA, then work in a new
+   worktree from it. Leave the user's checkout as it is. Read every rule that
+   governs the run with `git show <starting SHA>:<path>`, and give reviewers that
+   SHA for the same purpose.
 3. Run steps 1 to 5 of the daily sweep in `.claude/commands/daily-routine.md`
    and the matrix in `.claude/commands/verify-all.md` on the latest stable
    Flutter. Do not open PRs or issues yet; treat what they show as the first
@@ -104,9 +105,12 @@ verified and report what is left.
    the behavior first. Follow `.claude/commands/commit.md`.
 2. For each PR, follow sections 5 and 6 of
    `.codex/skills/loop-review/SKILL.md`, including its last check of the head
-   SHA. Path filters skip CI for docs-only and workflow-text-only PRs. No checks
-   are expected there, and the local checks are the gate. If a later PR needs
-   `main`, merge `origin/main` into its branch. Do not rebase a pushed branch.
+   SHA. CI runs only for the paths listed in `.github/workflows/ci.yml`. A PR
+   that touches none of them, such as one with only root documentation or agent
+   text (`AGENTS.md`, `.codex/`, `.claude/`), gets no checks, and the local checks
+   are the gate. Any other PR, including one that changes `.github/workflows/`,
+   needs its checks to pass. If a later PR needs `main`, merge `origin/main` into
+   its branch. Do not rebase a pushed branch.
 3. Release only if a consumer-facing path listed in
    `.claude/guides/05-deployment.md` changed. Then follow section 7 of
    `loop-review`, including its failure handling. Otherwise do not release, and
@@ -115,7 +119,9 @@ verified and report what is left.
    switch to it. Where `loop-review` switches to or fast-forwards `main`, run
    `git fetch origin` and `git switch --detach origin/main` in the run's worktree
    instead.
-5. Remove the worktrees, branches, and temporary files this run created.
+5. Remove the temporary files this run created, and those of its worktrees and
+   branches whose commits are merged. Keep a branch with unmerged fixes, and name
+   it in the report.
 
 ## 7. Report
 
