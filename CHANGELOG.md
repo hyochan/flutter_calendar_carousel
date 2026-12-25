@@ -55,8 +55,8 @@
   lack, such as `mt`, `ar_DZ`, and `fr_CH`. This changes the first weekday of
   some locales, for example to Monday for `en_MY`. The app's own `DateFormat`
   results do not change.
-- Use Traditional Chinese for `zh_Hant` and `zh_MO`, and Simplified Chinese for
-  `zh_Hans_TW` and `zh_Hans_HK`.
+- Use Traditional Chinese for `zh_MO` and every `zh_Hant` locale, and Simplified
+  Chinese for every `zh_Hans` locale.
 
 ## [4.0.4] - 2026-12-22
 

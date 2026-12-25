@@ -74,6 +74,13 @@ void main() {
   ) async {
     for (final locale in const <Locale>[
       Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
+      Locale.fromSubtags(
+        languageCode: 'zh',
+        scriptCode: 'Hant',
+        countryCode: 'CN',
+      ),
+      Locale('zh', 'TW'),
+      Locale('zh', 'HK'),
       Locale('zh', 'MO'),
       Locale.fromSubtags(
         languageCode: 'zh',

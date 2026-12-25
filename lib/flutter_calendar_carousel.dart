@@ -430,14 +430,15 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
     final candidates = <String>[
       locale.toString(),
       // intl names Traditional Chinese by region only, so a region must not
-      // override an explicit Simplified script.
-      if (country != null && !(language == 'zh' && script == 'Hans'))
+      // override an explicit script.
+      if (country != null && !(language == 'zh' && script != null))
         '${language}_$country',
       if (script != null) '${language}_$script',
-      if (language == 'zh' && country == 'MO' && script != 'Hans')
-        'zh_HK'
-      else if (language == 'zh' && script == 'Hant')
-        'zh_TW',
+      if (language == 'zh' && script != 'Hans')
+        if (country == 'HK' || country == 'MO')
+          'zh_HK'
+        else if (script == 'Hant')
+          'zh_TW',
       language,
       'en_US',
     ];
