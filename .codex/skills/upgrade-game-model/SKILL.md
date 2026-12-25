@@ -76,15 +76,18 @@ Rewording, restructuring, and new options without a user need are not findings.
   get worse, even when the old behavior looks wrong.
 - Test page navigation with random sequences of taps, drags, resizes, and parent
   updates as well. Single scenarios have missed defects there.
-- Run the checks that the touched paths require, and add user-facing notes under
-  `[Unreleased]` in `CHANGELOG.md`.
+- Run the checks that the touched paths require.
+- Give every change to a consumer-facing path listed in
+  `.claude/guides/05-deployment.md` an entry under `[Unreleased]` in
+  `CHANGELOG.md`, also when it only changes documentation.
 
 ## 5. Repeat Until Nothing Is Left
 
 After each batch of fixes, start a new round with fresh reviewers. Every round
 covers all five areas, and at least one reviewer examines the fixes themselves:
 fixes are a common source of new bugs. Later rounds should try different inputs
-and orderings, not replay the same probes.
+and orderings, not replay the same probes. Commit the fixes of each round on
+their branches, so that an interrupted run can continue from there.
 
 A round is clean when no confirmed finding changes a file other than
 `decisions.md`. Stop after two clean rounds in a row, or after six rounds. More
@@ -102,16 +105,22 @@ verified and report what is left.
 2. For each PR, follow sections 5 and 6 of
    `.codex/skills/loop-review/SKILL.md`, including its last check of the head
    SHA. Path filters skip CI for docs-only and workflow-text-only PRs. No checks
-   are expected there, and the local checks are the gate.
+   are expected there, and the local checks are the gate. If a later PR needs
+   `main`, merge `origin/main` into its branch. Do not rebase a pushed branch.
 3. Release only if a consumer-facing path listed in
    `.claude/guides/05-deployment.md` changed. Then follow section 7 of
    `loop-review`, including its failure handling. Otherwise do not release, and
    say why.
-4. Remove the worktrees, branches, and temporary files this run created.
+4. The user's checkout usually has `main` checked out, so another worktree cannot
+   switch to it. Where `loop-review` switches to or fast-forwards `main`, run
+   `git fetch origin` and `git switch --detach origin/main` in the run's worktree
+   instead.
+5. Remove the worktrees, branches, and temporary files this run created.
 
 ## 7. Report
 
 Say what was fixed and how users notice it, what was checked and found correct,
 what could not be checked, the proposals that need a decision, every entry added
-to or changed in `decisions.md`, and the released version if there is one. Never claim that the repository is free of bugs. Give
-the number of rounds and what the last two covered.
+to or changed in `decisions.md`, and the released version if there is one. Give
+the number of rounds and what the last two covered. Never claim that the
+repository is free of bugs.
