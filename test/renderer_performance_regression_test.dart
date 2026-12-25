@@ -13,6 +13,7 @@ void main() {
       tester,
     ) async {
       var resolverCalls = 0;
+      var enabledCalls = 0;
 
       await tester.pumpWidget(
         _host(
@@ -21,6 +22,10 @@ void main() {
           eventsForDate: (_) {
             resolverCalls++;
             return const <_TestEvent>[];
+          },
+          isDateEnabled: (_) {
+            enabledCalls++;
+            return true;
           },
         ),
       );
@@ -35,7 +40,10 @@ void main() {
       expect(pageView.controller, isNotNull);
       expect(find.byType(GridView).evaluate().length, lessThanOrEqualTo(3));
       expect(find.byType(TextButton).evaluate().length, lessThanOrEqualTo(90));
+      // Counts instead of a time limit, which would depend on the machine. The
+      // default range holds about 73,000 days.
       expect(resolverCalls, lessThan(100));
+      expect(enabledCalls, lessThan(200));
       expect(tester.takeException(), isNull);
     });
   }
@@ -413,6 +421,7 @@ Widget _host({
   DateTime? firstDate,
   DateTime? lastDate,
   CalendarWeekday firstDayOfWeek = CalendarWeekday.monday,
+  bool Function(DateTime date)? isDateEnabled,
   OnDateSelected<_TestEvent>? onDateSelected,
   ValueChanged<DateTime>? onPageChanged,
   CalendarMarkerBuilder<_TestEvent>? markerBuilder,
@@ -439,6 +448,7 @@ Widget _host({
           lastDate: lastDate,
           firstDayOfWeek: firstDayOfWeek,
           eventsForDate: eventsForDate,
+          isDateEnabled: isDateEnabled,
           onDateSelected: onDateSelected,
           onPageChanged: onPageChanged,
           markerBuilder: markerBuilder,
