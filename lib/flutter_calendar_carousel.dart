@@ -272,6 +272,8 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
   DateTime? _chosenDate;
   // Whether focusedDate only repeats a report, so that the parent chose nothing.
   bool _isFocusReport = false;
+  // Date given to onDateSelected. Setting it as focusedDate is a command.
+  DateTime? _tappedDate;
   // Reports that have not come back as focusedDate yet, oldest first. The
   // commands count how often the parent, not the user, asked for the page.
   final List<({DateTime date, Duration sentAt, int commands})>
@@ -363,7 +365,9 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
         : _unconfirmedReports[returnedReport].commands;
     final returnsReport =
         returnedReport >= 0 &&
+        !_sameNullableDate(_tappedDate, widget.focusedDate) &&
         (commands == 0 || commands >= _maximumRepeatedCommands);
+    if (focusChanged) _tappedDate = null;
 
     // A parent that stores onPageChanged in focusedDate confirms a page the
     // calendar already shows or is animating to. Leave that movement alone.
@@ -516,7 +520,6 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
     _navigationRequest++;
     _requestedPage = null;
     _pendingPage = null;
-    _isDragging = false;
     _controller = _createPageController();
     oldController.dispose();
   }
@@ -531,7 +534,12 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
 
   /// Compares pages because a parent can store another date of the same page.
   int _indexOfReportOnPage(int page) => _unconfirmedReports.indexWhere(
-    (report) => _pager.pageFor(report.date) == page,
+    (report) =>
+        _pager.pageFor(report.date) == page &&
+        // A report from before a view or first weekday change can lie on this
+        // page without being a report of it.
+        (isSameDate(report.date, _pager.anchorForPage(page)) ||
+            _sameNullableDate(report.date, widget.focusedDate)),
   );
 
   /// Forgets reports that the parent evidently does not store.
@@ -946,7 +954,10 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
           backgroundColor: Colors.transparent,
         ),
         onPressed: details.isEnabled && widget.onDateSelected != null
-            ? () => widget.onDateSelected!(details.date, details.events)
+            ? () {
+                _tappedDate = details.date;
+                widget.onDateSelected!(details.date, details.events);
+              }
             : null,
         onLongPress: details.isEnabled && widget.onDateLongPressed != null
             ? () => widget.onDateLongPressed!(details.date)
@@ -1131,12 +1142,8 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
   }
 
   bool _handleScrollNotification(ScrollNotification notification) {
-    if (notification.depth == 0) {
-      if (notification is ScrollUpdateNotification) {
-        _isDragging = notification.dragDetails != null;
-      } else if (notification is ScrollEndNotification) {
-        _isDragging = false;
-      }
+    if (notification is ScrollUpdateNotification && notification.depth == 0) {
+      _isDragging = notification.dragDetails != null;
     }
     // When scroll ends and we have a pending page change, apply it.
     // This defers the state update until after the scroll gesture completes,

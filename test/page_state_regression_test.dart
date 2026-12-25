@@ -312,6 +312,52 @@ void main() {
     }
   }
 
+  testWidgets('selecting an outside day of a reported page is reported', (
+    tester,
+  ) async {
+    // The parent shows the selected date and does not store reports.
+    final host = await _pumpHost(
+      tester,
+      configure: (host) => host
+        ..storeReports = false
+        ..onDateSelected = (date, _) =>
+            host.update(() => host.focusedDate = date),
+    );
+    for (var page = 0; page < 2; page++) {
+      await tester.tap(_nextButton());
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(_day(DateTime(2026, 6, 30)));
+    await tester.pumpAndSettle();
+    _expectPage(tester, DateTime(2026, 6), 'Jun 2026');
+    expect(host.reports, <DateTime>[
+      DateTime(2026, 6),
+      DateTime(2026, 7),
+      DateTime(2026, 6),
+    ]);
+  });
+
+  testWidgets(
+    'a command after a view change to an unreported page is reported',
+    (tester) async {
+      final host = await _pumpHost(
+        tester,
+        configure: (host) => host.storeReports = false,
+      );
+      for (var page = 0; page < 3; page++) {
+        await tester.tap(_nextButton());
+        await tester.pumpAndSettle();
+      }
+      host.update(() => host.view = CalendarView.week);
+      await tester.pumpAndSettle();
+      // August 1 was reported as a month, but its week was not.
+      host.update(() => host.focusedDate = DateTime(2026, 7, 30));
+      await tester.pumpAndSettle();
+      expect(_day(DateTime(2026, 7, 30)), findsOneWidget);
+      expect(host.reports.last, DateTime(2026, 7, 26));
+    },
+  );
+
   testWidgets('a date stored during a button animation stays chosen', (
     tester,
   ) async {

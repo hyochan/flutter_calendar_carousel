@@ -14,7 +14,8 @@
   that does not store it. Switching from a month to the week view now shows the
   week of the month's fourth day instead of its first, unless that month holds the
   selected date or a `focusedDate` that did not come from `onPageChanged`.
-- Keep a swiped page when the layout changes before the swipe comes to rest.
+- Keep a swiped page when the layout changes before the swipe comes to rest, once
+  the page is past halfway.
 - Open the correct week, and do not call `onPageChanged` on mount, when the
   device and the app start weeks on different days.
 - Ignore scrolling inside custom day content while a page is dragged.
