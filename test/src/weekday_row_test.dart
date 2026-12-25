@@ -137,6 +137,7 @@ void main() {
         WeekdayRow(
           firstDayOfWeek: CalendarWeekday.monday.sundayBasedIndex,
           localeDate: localeDate,
+          languageCode: 'en',
           config: CalendarWeekdayConfig(
             uppercase: true,
             builder: (context, details) {
@@ -173,6 +174,7 @@ void main() {
         WeekdayRow(
           firstDayOfWeek: CalendarWeekday.sunday.sundayBasedIndex,
           localeDate: localeDate,
+          languageCode: 'en',
           config: CalendarWeekdayConfig(
             builder: (context, details) =>
                 details.weekday == CalendarWeekday.monday
@@ -195,6 +197,7 @@ void main() {
     final row = WeekdayRow(
       firstDayOfWeek: CalendarWeekday.sunday.sundayBasedIndex,
       localeDate: localeDate,
+      languageCode: 'en',
       config: const CalendarWeekdayConfig(visible: false),
       style: const CalendarWeekdayStyle(),
     );
@@ -219,6 +222,7 @@ WeekdayRow _row(
 }) => WeekdayRow(
   firstDayOfWeek: firstDay.sundayBasedIndex,
   localeDate: localeDate,
+  languageCode: localeDate.locale.split('_').first,
   config: CalendarWeekdayConfig(format: format, uppercase: uppercase),
   style: const CalendarWeekdayStyle(),
 );

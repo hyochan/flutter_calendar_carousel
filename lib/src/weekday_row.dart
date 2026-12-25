@@ -10,27 +10,39 @@ class WeekdayRow extends StatelessWidget {
     super.key,
     required this.firstDayOfWeek,
     required this.localeDate,
+    required this.languageCode,
     required this.config,
     required this.style,
+    this.widthFactor = 1,
   });
 
   final int firstDayOfWeek;
   final DateFormat localeDate;
+
+  /// Language of the labels, which decides how they are converted to uppercase.
+  final String languageCode;
   final CalendarWeekdayConfig config;
   final CalendarWeekdayStyle style;
+
+  /// Fraction of the row that the labels occupy, matching the page below.
+  final double widthFactor;
 
   @override
   Widget build(BuildContext context) {
     if (!config.visible) return const SizedBox.shrink();
     return Container(
+      width: double.infinity,
       margin: config.margin,
       padding: config.padding,
       color: style.backgroundColor,
-      child: Row(
-        children: <Widget>[
-          for (var position = 0; position < DateTime.daysPerWeek; position++)
-            Expanded(child: _buildWeekday(context, position)),
-        ],
+      child: FractionallySizedBox(
+        widthFactor: widthFactor,
+        child: Row(
+          children: <Widget>[
+            for (var position = 0; position < DateTime.daysPerWeek; position++)
+              Expanded(child: _buildWeekday(context, position)),
+          ],
+        ),
       ),
     );
   }
@@ -82,8 +94,7 @@ class WeekdayRow extends StatelessWidget {
   };
 
   String _localeAwareUppercase(String label) {
-    final language = localeDate.locale.split(RegExp('[-_]')).first;
-    if (language == 'tr' || language == 'az') {
+    if (languageCode == 'tr' || languageCode == 'az') {
       return label.replaceAll('i', 'İ').replaceAll('ı', 'I').toUpperCase();
     }
     return label.toUpperCase();
