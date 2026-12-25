@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+## [4.0.5] - 2026-12-25
+
 ### Navigation
 
 - Fix the calendar flipping between two pages without end when the parent stores
@@ -58,6 +60,7 @@
   results do not change.
 - Use Traditional Chinese for `zh_MO` and every `zh_Hant` locale, and Simplified
   Chinese for every `zh_Hans` locale.
+
 
 ## [4.0.4] - 2026-12-22
 
