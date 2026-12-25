@@ -13,8 +13,8 @@ command entry points.
 1. Read `AGENTS.md` before changing the repository.
 2. Read only the matching `.claude/commands/*.md` workflow below.
 3. Apply this skill's cross-workflow safeguards when command prose is concise.
-4. For `review-pr`, `review-self`, `rebase-main`, `loop-review`, or
-   `loop-review-self`, use the matching specialized
+4. For `review-pr`, `review-self`, `rebase-main`, `loop-review`,
+   `loop-review-self`, or `upgrade-game-model`, use the matching specialized
    `.codex/skills/<name>/SKILL.md` as the canonical procedure.
 
 ## Command Mapping
@@ -32,6 +32,8 @@ command entry points.
   `.claude/commands/loop-review.md` and `$loop-review`
 - Minor docs, release-note, or housekeeping change pushed to `main` without a
   PR → `.claude/commands/loop-review-self.md` and `$loop-review-self`
+- Whole-repository review with a newly released model →
+  `.claude/commands/upgrade-game-model.md` and `$upgrade-game-model`
 
 Read the selected file completely before acting. Do not load every workflow by
 default.
@@ -51,7 +53,9 @@ default.
 - Do not treat unavailable external review automation as success; cover it with
   one `$review-self` pass for the exact current head.
 - Do not merge, tag, publish, or deploy unless explicitly requested. An
-  explicit `$loop-review` request is that authorization for its one change.
+  explicit `$loop-review` request is that authorization for its one change, and
+  an explicit `$upgrade-game-model` request is for the fixes its run proves,
+  including one stable release when package users are affected.
 - Do not commit directly to `main` unless explicitly requested. An explicit
   `$loop-review-self` request is that authorization for its one qualifying
   change.
