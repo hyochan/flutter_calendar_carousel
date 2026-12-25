@@ -60,25 +60,39 @@ class CalendarHeader extends StatelessWidget {
     tooltip: MaterialLocalizations.of(context).previousPageTooltip,
     icon:
         config.previousIcon ??
-        Icon(Icons.chevron_left, color: details.style.iconColor),
+        _navigationIcon(Icons.chevron_left, details.onPrevious),
   );
 
   Widget _nextButton(BuildContext context) => IconButton(
     onPressed: details.onNext,
     tooltip: MaterialLocalizations.of(context).nextPageTooltip,
     icon:
-        config.nextIcon ??
-        Icon(Icons.chevron_right, color: details.style.iconColor),
+        config.nextIcon ?? _navigationIcon(Icons.chevron_right, details.onNext),
   );
 
+  Widget _navigationIcon(IconData icon, VoidCallback? onPressed) {
+    final color = details.style.iconColor;
+    return Icon(
+      icon,
+      // Dim the configured color, because the theme's disabled color can match
+      // a custom header background.
+      color: onPressed == null
+          ? color?.withValues(alpha: color.a * 0.38)
+          : color,
+    );
+  }
+
   Widget _title() {
-    final title = Text(
-      details.label,
-      semanticsLabel: details.label,
-      style: details.style.textStyle,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      textAlign: TextAlign.center,
+    final title = FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Text(
+        details.label,
+        semanticsLabel: details.label,
+        style: details.style.textStyle,
+        maxLines: 1,
+        softWrap: false,
+        textAlign: TextAlign.center,
+      ),
     );
     final onPressed = details.onTitlePressed;
     return onPressed == null

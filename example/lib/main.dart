@@ -139,15 +139,18 @@ class _CalendarDemoPageState extends State<CalendarDemoPage> {
   }
 
   void _showToday() {
+    // Read the clock again because the app can stay open past midnight.
+    final now = widget.initialDate ?? DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
     final firstDayOfWeek = MaterialLocalizations.of(context)
         .firstDayOfWeekIndex;
     setState(() {
-      _selectedDate = _today;
-      _focusedDate = _today;
+      _selectedDate = today;
+      _focusedDate = today;
       _visiblePageAnchor = _view == CalendarView.month
-          ? DateTime(_today.year, _today.month)
-          : _startOfWeek(_today, firstDayOfWeek);
-      _selectedEvents = _eventsForDate(_today);
+          ? DateTime(today.year, today.month)
+          : _startOfWeek(today, firstDayOfWeek);
+      _selectedEvents = _eventsForDate(today);
     });
   }
 
