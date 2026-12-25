@@ -27,6 +27,11 @@ These change what package users see or hear, so a review run must not apply them
   reporting it makes both sides chase each other forever. The calendar treats a
   date as such a report for two seconds. Pages that the parent asked for itself
   are reported again, up to eight times in a row.
+- **A parent that chooses the date it already stored from a report keeps the
+  older choice.** If `focusedDate` is June 1 from a report and a button of the app
+  selects June 1, the value does not change, so the week view opens the week
+  chosen before. Taps and the date picker are handled. Preferring `selectedDate`
+  here brings back a one-page jump on a locale change.
 - **Storing a report without rebuilding can change the month on a view change.**
   The calendar then sees the stored date and the new view at once and cannot tell
   the date from a choice of the parent, such as the first day of a month. The
