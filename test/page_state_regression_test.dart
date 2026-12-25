@@ -450,27 +450,7 @@ void main() {
   testWidgets('an ambient locale change keeps the visible week', (
     tester,
   ) async {
-    // Only the dependency changes. The calendar widget is not rebuilt.
-    final locale = ValueNotifier<Locale>(const Locale('en', 'US'));
-    addTearDown(locale.dispose);
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: ValueListenableBuilder<Locale>(
-            valueListenable: locale,
-            builder: (context, value, child) => Localizations.override(
-              context: context,
-              locale: value,
-              child: child,
-            ),
-            child: CalendarCarousel<String>.week(
-              focusedDate: DateTime(2026, 5, 13),
-            ),
-          ),
-        ),
-      ),
-    );
-    await tester.pump();
+    final locale = await _pumpAmbientLocale(tester, CalendarView.week);
     for (var page = 0; page < 2; page++) {
       await tester.tap(_nextButton());
       await tester.pumpAndSettle();
@@ -480,6 +460,39 @@ void main() {
     expect(_day(DateTime(2026, 5, 27)), findsOneWidget);
     expect(_day(DateTime(2026, 5, 31)), findsOneWidget);
   });
+
+  testWidgets('an ambient locale change keeps the page of a finishing swipe', (
+    tester,
+  ) async {
+    final locale = await _pumpAmbientLocale(tester, CalendarView.month);
+    await tester.fling(find.byType(PageView), const Offset(-150, 0), 1000);
+    await _pumpFrames(tester, 20);
+    locale.value = const Locale('en', 'GB');
+    await tester.pumpAndSettle();
+    expect(find.text('Jun 2026'), findsOneWidget);
+  }, variant: _platforms);
+
+  for (final button in <bool>[false, true]) {
+    testWidgets(
+      'an ambient locale change while a finger holds the page, button: $button',
+      (tester) async {
+        final locale = await _pumpAmbientLocale(tester, CalendarView.month);
+        final finger = await tester.startGesture(
+          tester.getCenter(find.byType(PageView)),
+        );
+        await finger.moveBy(const Offset(-30, 0));
+        // Without the button, the page is past half but not released yet.
+        await finger.moveBy(Offset(button ? -60 : -500, 0));
+        await tester.pump();
+        if (button) await tester.tap(_nextButton(), pointer: 9);
+        locale.value = const Locale('en', 'GB');
+        await tester.pumpAndSettle();
+        await finger.up();
+        await tester.pumpAndSettle();
+        expect(find.text(button ? 'Jun 2026' : 'May 2026'), findsOneWidget);
+      },
+    );
+  }
 
   testWidgets('switching views keeps the page without a focused date', (
     tester,
@@ -799,6 +812,37 @@ Future<void> _pumpFrames(WidgetTester tester, int count) async {
   for (var frame = 0; frame < count; frame++) {
     await tester.pump(const Duration(milliseconds: 16));
   }
+}
+
+/// Pumps a calendar whose locale changes only through its dependencies.
+///
+/// The calendar widget itself is not rebuilt by the returned notifier.
+Future<ValueNotifier<Locale>> _pumpAmbientLocale(
+  WidgetTester tester,
+  CalendarView view,
+) async {
+  final locale = ValueNotifier<Locale>(const Locale('en', 'US'));
+  addTearDown(locale.dispose);
+  await tester.pumpWidget(
+    MaterialApp(
+      home: Scaffold(
+        body: ValueListenableBuilder<Locale>(
+          valueListenable: locale,
+          builder: (context, value, child) => Localizations.override(
+            context: context,
+            locale: value,
+            child: child,
+          ),
+          child: CalendarCarousel<String>(
+            view: view,
+            focusedDate: DateTime(2026, 5, 13),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.pump();
+  return locale;
 }
 
 Finder _nextButton() => find.widgetWithIcon(IconButton, Icons.chevron_right);

@@ -102,4 +102,29 @@ void main() {
       expect(find.text('周三'), findsOneWidget, reason: '$locale');
     }
   });
+
+  testWidgets('uppercase weekday labels follow the calendar locale', (
+    tester,
+  ) async {
+    for (final (language, label) in const <(String, String)>[
+      ('tr', 'PAZARTESİ'),
+      ('az', 'BAZAR ERTƏSİ'),
+    ]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: CalendarCarousel<String>(
+              locale: Locale(language),
+              weekdays: const CalendarWeekdayConfig(
+                format: CalendarWeekdayFormat.full,
+                uppercase: true,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(find.text(label), findsOneWidget);
+    }
+  });
 }
