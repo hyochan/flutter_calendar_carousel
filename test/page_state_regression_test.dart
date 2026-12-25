@@ -358,6 +358,92 @@ void main() {
     },
   );
 
+  for (final picker in <bool>[false, true]) {
+    testWidgets('a tapped page start chooses its week, picker: $picker', (
+      tester,
+    ) async {
+      // The parent from the README, which also stores reports.
+      final host = await _pumpHost(
+        tester,
+        configure: (host) => host
+          ..header = const CalendarHeaderConfig(enableDatePicker: true)
+          ..onDateSelected = (date, _) => host.update(
+            () => host
+              ..selectedDate = date
+              ..focusedDate = date,
+          ),
+      );
+      // The month reports May 1, which is then already the focused date.
+      for (final view in <CalendarView>[
+        CalendarView.week,
+        CalendarView.month,
+      ]) {
+        host.update(() => host.view = view);
+        await tester.pumpAndSettle();
+      }
+      expect(host.focusedDate, DateTime(2026, 5));
+      if (picker) {
+        await tester.tap(find.text('May 2026'));
+        await tester.pumpAndSettle();
+        final dialog = find.byType(DatePickerDialog);
+        await tester.tap(
+          find.descendant(of: dialog, matching: find.text('1')).first,
+        );
+        await tester.tap(
+          find.descendant(of: dialog, matching: find.text('OK')),
+        );
+      } else {
+        await tester.tap(_day(DateTime(2026, 5)));
+      }
+      await tester.pumpAndSettle();
+      host.update(() => host.view = CalendarView.week);
+      await tester.pumpAndSettle();
+      expect(_day(DateTime(2026, 5)), findsOneWidget);
+    });
+  }
+
+  testWidgets('a tapped page start is chosen without a selected date', (
+    tester,
+  ) async {
+    final host = await _pumpHost(
+      tester,
+      configure: (host) =>
+          host.onDateSelected = (date, _) =>
+              host.update(() => host.focusedDate = date),
+    );
+    for (var page = 0; page < 3; page++) {
+      await tester.tap(_nextButton());
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(_day(DateTime(2026, 8)));
+    await tester.pumpAndSettle();
+    host.update(() => host.view = CalendarView.week);
+    await tester.pumpAndSettle();
+    expect(_day(DateTime(2026, 8)), findsOneWidget);
+  });
+
+  testWidgets('an old tap does not turn a late report into a command', (
+    tester,
+  ) async {
+    final host = await _pumpHost(
+      tester,
+      configure: (host) => host
+        ..storeDelay = const Duration(milliseconds: 600)
+        ..onDateSelected = (date, _) =>
+            host.update(() => host.selectedDate = date),
+    );
+    // June 1 is an outside day of May and the date that June reports.
+    await tester.tap(_day(DateTime(2026, 6)));
+    await tester.pumpAndSettle();
+    for (var page = 0; page < 2; page++) {
+      await tester.tap(_nextButton());
+      await _pumpFrames(tester, 16);
+    }
+    await _pumpFrames(tester, 200);
+    _expectPage(tester, DateTime(2026, 7), 'Jul 2026');
+    expect(host.reports, <DateTime>[DateTime(2026, 6), DateTime(2026, 7)]);
+  });
+
   testWidgets('a date stored during a button animation stays chosen', (
     tester,
   ) async {

@@ -339,11 +339,18 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
       widget.focusedDate,
     );
     _forgetOldReports();
-    if (focusChanged) {
-      _isFocusReport = _unconfirmedReports.any(
-        (report) => _sameNullableDate(report.date, widget.focusedDate),
-      );
+    // A tapped date is a choice, even if a report already set the same date.
+    final focusTapped =
+        _tappedDate != null &&
+        _sameNullableDate(_tappedDate, widget.focusedDate);
+    if (focusChanged || focusTapped) {
+      _isFocusReport =
+          !focusTapped &&
+          _unconfirmedReports.any(
+            (report) => _sameNullableDate(report.date, widget.focusedDate),
+          );
       if (!_isFocusReport) _chosenDate = widget.focusedDate;
+      _tappedDate = null;
     }
     if (!structureChanged &&
         !axisChanged &&
@@ -365,9 +372,8 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
         : _unconfirmedReports[returnedReport].commands;
     final returnsReport =
         returnedReport >= 0 &&
-        !_sameNullableDate(_tappedDate, widget.focusedDate) &&
+        !focusTapped &&
         (commands == 0 || commands >= _maximumRepeatedCommands);
-    if (focusChanged) _tappedDate = null;
 
     // A parent that stores onPageChanged in focusedDate confirms a page the
     // calendar already shows or is animating to. Leave that movement alone.
@@ -1240,6 +1246,8 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
         sentAt: SchedulerBinding.instance.currentSystemFrameTimeStamp,
         commands: commands,
       ));
+      // From here on, this date as focusedDate can be the report.
+      if (_sameNullableDate(_tappedDate, date)) _tappedDate = null;
       widget.onPageChanged?.call(date);
     });
   }
@@ -1269,6 +1277,7 @@ class _CalendarState<T> extends State<CalendarCarousel<T>> {
       if (!mounted || selected == null || !_isEnabled(selected)) return;
       final normalized = dateOnly(selected);
       final events = _eventsForDate(normalized);
+      _tappedDate = normalized;
       widget.onDateSelected?.call(normalized, events);
       _moveToPage(_pager.pageFor(normalized), animate: false);
     } finally {
