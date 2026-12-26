@@ -8,7 +8,7 @@ description: Re-review the whole repository with the current model, fix what can
 Argument: optional area or concern to look at first. The run still covers the
 whole repository.
 
-The complete procedure is `.codex/skills/upgrade-game-model/SKILL.md`. Read it
+The complete procedure is `.claude/skills/upgrade-game-model/SKILL.md`. Read it
 completely before acting.
 
 ## Phases

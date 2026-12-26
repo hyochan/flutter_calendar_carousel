@@ -1,4 +1,0 @@
-interface:
-  display_name: "Upgrade Game Model"
-  short_description: "Re-review the whole repository with a new model"
-  default_prompt: "Use $upgrade-game-model to audit the whole repository, fix what can be proven wrong, repeat until two rounds find nothing, and land the result."

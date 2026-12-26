@@ -34,7 +34,7 @@ authority.
 
 ## Review Loop
 
-`.claude/commands/review-pr.md` and `.codex/skills/review-pr/SKILL.md` are the
+`.claude/commands/review-pr.md` and `.claude/skills/review-pr/SKILL.md` are the
 canonical review procedure. Fix valid findings, cover unavailable reviewers with
 one exact-head self-review, and poll every five minutes until two clean snapshots.
 Opening a maintenance PR does not imply permission to merge it.

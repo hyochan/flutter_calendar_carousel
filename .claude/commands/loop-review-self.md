@@ -7,9 +7,8 @@ description: Self-review a minor docs, release-note, or housekeeping change unti
 
 Argument: optional description of the already-written change.
 
-The complete algorithm is `.codex/skills/loop-review-self/SKILL.md`. Claude
-Code uses `.claude/skills/loop-review-self/SKILL.md`; Codex invokes
-`$loop-review-self`. Read the canonical skill completely before acting.
+The complete algorithm is `.claude/skills/loop-review-self/SKILL.md`. Read it
+completely before acting.
 
 ## Phases
 

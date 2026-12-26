@@ -8,9 +8,8 @@ description: Take one change from latest main through review, merge, release.yml
 Argument: optional task description, issue, or existing PR number. With a PR
 number, resume the loop at that PR.
 
-The complete algorithm is `.codex/skills/loop-review/SKILL.md`. Claude Code uses
-`.claude/skills/loop-review/SKILL.md`; Codex invokes `$loop-review`. Read the
-canonical skill completely before acting.
+The complete algorithm is `.claude/skills/loop-review/SKILL.md`. Read it
+completely before acting.
 
 ## Phases
 

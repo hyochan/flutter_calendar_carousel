@@ -7,9 +7,8 @@ description: Fix pull-request feedback, verify the exact current head, and poll 
 
 Argument: PR number or URL. If omitted, resolve the PR for the current branch.
 
-The complete algorithm is `.codex/skills/review-pr/SKILL.md`. Claude Code uses
-`.claude/skills/review-pr/SKILL.md`; Codex invokes `$review-pr`. Read the
-canonical skill completely before acting.
+The complete algorithm is `.claude/skills/review-pr/SKILL.md`. Read it
+completely before acting.
 
 ## Project Checks
 
@@ -36,7 +35,7 @@ shell logic when possible.
 6. Reply through the inline comment reply API with the plain commit hash, then
    resolve the addressed thread.
 7. Re-request configured reviewers only when the head changed. If automation is
-   terminally unavailable, use one exact-head `$review-self` fallback pass.
+   terminally unavailable, use one exact-head `review-self` fallback pass.
 8. Poll again after 300 seconds through a real product wake-up. Finish only after
    two clean snapshots separated by five minutes.
 

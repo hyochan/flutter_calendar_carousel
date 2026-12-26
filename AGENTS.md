@@ -1,9 +1,9 @@
 # flutter_calendar_carousel Agent Guide
 
-This file is the repository-wide source of truth for Codex, Claude Code, and
-other coding agents. `CLAUDE.md` and `GEMINI.md` point here. Detailed reusable
-workflows live in `.codex/skills/`; Claude adapters live in `.claude/skills/`,
-and user-invoked command entry points live in `.claude/commands/`.
+This file is the repository-wide source of truth for Claude Code and other
+coding agents. `CLAUDE.md` and `GEMINI.md` point here. Detailed reusable
+workflows live in `.claude/skills/`, and user-invoked command entry points live
+in `.claude/commands/`.
 
 ## Repository Scope
 
@@ -31,7 +31,7 @@ and user-invoked command entry points live in `.claude/commands/`.
 - Do not commit directly to `main`, force-push, merge, publish, or release unless
   the user explicitly authorized that action. An explicit `loop-review-self`
   request authorizes one direct `main` commit for a qualifying docs or
-  housekeeping change only; see `.codex/skills/loop-review-self/SKILL.md`.
+  housekeeping change only; see `.claude/skills/loop-review-self/SKILL.md`.
 
 ## Verification
 
@@ -74,10 +74,11 @@ versions through `dependency_overrides` merely to report everything as latest.
 - A requested review loop never implies merge authority. Stop at a clean,
   verified PR unless the user explicitly asks to merge. An explicit
   `loop-review` request is that authorization for its one change, including
-  the stable release; see `.codex/skills/loop-review/SKILL.md`. An explicit
+  the stable release; see `.claude/skills/loop-review/SKILL.md`. An explicit
   `upgrade-game-model` request is that authorization for the fixes its run
-  proves, including one stable release when package users are affected; see `.codex/skills/upgrade-game-model/SKILL.md`.
-- Follow `.codex/skills/review-pr/SKILL.md` for review polling and
+  proves, including one stable release when package users are affected; see
+  `.claude/skills/upgrade-game-model/SKILL.md`.
+- Follow `.claude/skills/review-pr/SKILL.md` for review polling and
   `.claude/commands/review-pr.md` as the shared command entry point.
 
 ## Commits And Releases
@@ -92,9 +93,8 @@ versions through `dependency_overrides` merely to report everything as latest.
 
 ## Workflow Synchronization
 
-- `.codex/skills/` contains the complete, agent-agnostic procedures.
-- `.claude/skills/` contains thin adapters that point to those canonical files.
+- `.claude/skills/` contains the complete, canonical procedures.
 - `.claude/commands/` contains concise command entry points and repository check
   matrices. Do not copy a second independent review or rebase algorithm there.
-- When a canonical skill changes, verify its Claude adapter and command mapping
-  in the same commit.
+- When a skill changes, verify its command entry point and router mapping in the
+  same commit.
